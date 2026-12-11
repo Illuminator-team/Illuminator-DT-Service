@@ -687,6 +687,9 @@ services:
   ## ------------------------------------------------------------------------------
   timescale-guard:
     image: *timescale-image
+    # Same build as timescale: the image is built locally, so Compose must never try to pull it
+    # (`pull --ignore-buildable` skips only services that have a build).
+    build: ./images/timescaledb
     user: root
     entrypoint: ["sh", "/guard.sh"]
     environment:
