@@ -116,7 +116,6 @@ Local endpoints:
 - Heat model API: http://illuminator.localhost/models/heat/docs
 - EV model API: http://illuminator.localhost/models/ev/docs
 - Grafana: http://illuminator.localhost/grafana/
-- Redis Insight: http://localhost:5540/
 - Traefik dashboard: http://localhost:8080/dashboard/
 
 The local override uses HTTP so development does not depend on trusting a
