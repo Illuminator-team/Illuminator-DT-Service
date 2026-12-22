@@ -1286,7 +1286,11 @@ function selectTransformerProfileSource(source) {
     updateTransformerProfileControls();
 }
 
+// The reverse proxy limits requests to the policy API and answers 429 above the limit.
+const RATE_LIMIT_MESSAGE = 'Too many requests. Please wait a moment and try again.';
+
 function transformerProfileError(payload, status) {
+    if (status === 429) return RATE_LIMIT_MESSAGE;
     const detail = payload?.detail;
     if (typeof detail === 'string' && detail) return detail;
     if (detail && typeof detail === 'object') {
@@ -2114,6 +2118,7 @@ async function runPythonSimulation(postcode, scenario) {
         const apiUrl = `/policy-api/simulate/${pc6}?electrification=${electrification}`;
         const apiResponse = await fetch(apiUrl);
         
+        if (apiResponse.status === 429) throw new Error('RATE_LIMITED');
         if (!apiResponse.ok) {
             const errorData = await apiResponse.json().catch(() => ({}));
             console.error("Backend failed:", errorData);
@@ -2157,7 +2162,11 @@ async function runPythonSimulation(postcode, scenario) {
 
     } catch (err) {
         console.error("Simulation Flow Error:", err);
-        alert(`Error: ${err.message === 'BACKEND_ERROR' ? 'The simulation script failed.' : 'Could not retrieve simulation results.'}`);
+        const messages = {
+            RATE_LIMITED: RATE_LIMIT_MESSAGE,
+            BACKEND_ERROR: 'The simulation script failed.'
+        };
+        alert(`Error: ${messages[err.message] || 'Could not retrieve simulation results.'}`);
     } finally {
         // Reset UI state
         scenarioRunning = false;
