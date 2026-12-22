@@ -93,6 +93,11 @@ services:
       traefik.http.routers.geoserver.rule: (Host(`localhost`) || Host(`127.0.0.1`) || Host(`illuminator.localhost`)) && PathPrefix(`/geoserver`)
       traefik.http.routers.geoserver.entrypoints: web
       traefik.http.routers.geoserver.tls: "false"
+      # Local requests reach Traefik from loopback or a Docker network, not from the TU Delft network.
+      traefik.http.middlewares.geoserver-admin-allowlist.ipallowlist.sourcerange: 127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      traefik.http.routers.geoserver-ows.rule: (Host(`localhost`) || Host(`127.0.0.1`) || Host(`illuminator.localhost`)) && (Path(`/geoserver/ows`) || Path(`/geoserver/wfs`) || Path(`/geoserver/wms`) || Path(`/geoserver/rdp/ows`) || Path(`/geoserver/rdp/wfs`) || Path(`/geoserver/rdp/wms`))
+      traefik.http.routers.geoserver-ows.entrypoints: web
+      traefik.http.routers.geoserver-ows.tls: "false"
 
   reverse-proxy:
     ports:
