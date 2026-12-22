@@ -738,7 +738,7 @@ services:
   ## Use grafana for visualization of data in the timescale DB.
   ## ----------------------------------------------------------
   grafana:
-    image: grafana/grafana@sha256:29019833a04e907bfcf9f1e02a5f17aaed87398718a8612529a9b80c4980e00c # 13.0.15 (grafana/grafana is the OSS image; grafana-oss gets no updates since 13.0.2)
+    image: grafana/grafana@sha256:5cf32674cdaa0bea5946ed2cfa4aa99ed7dc14e1665f365d6b45828e1c3d6e29 # 13.0.16 (grafana/grafana is the OSS image; grafana-oss gets no updates since 13.0.2)
     environment:
       # Not published through Traefik (the dashboard does not use Grafana).
       # Use it through an SSH tunnel: ssh -L 3300:127.0.0.1:3300 <server>, then
@@ -812,7 +812,7 @@ services:
   ## Use a reverse proxy to secure this RDP deployment.
   ## --------------------------------------------------
   reverse-proxy:
-    image: traefik@sha256:35f381f250fd96d26d1147cd0a16142febfe80722d512eacaaf634ba19996918 # traefik v3.7.22
+    image: traefik@sha256:b6dce0b5902ca369f049d44a97f4932856472682764e2572f760694a9e61c968 # traefik v3.7.23
     user: root
     ports:
       - "80:80"
