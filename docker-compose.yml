@@ -863,10 +863,11 @@ services:
   ## Accessible at: http://localhost/geoserver and https://localhost/geoserver
   ## --------------------------------------------------
   geo:
-    # Official GeoServer image (same 3.0.2 release as the former kartoza image, current OS packages).
-    # PostGIS stores and SLD styles are part of the core, so no extensions are installed.
-    # TEMPORARY: built from images/geoserver, the official 3.0.2 image plus current Ubuntu package
-    # updates; back to docker.osgeo.org/geoserver@<digest> once GeoServer 3.0.3 is released.
+    # Official GeoServer 3.0.3. PostGIS stores and SLD styles are part of the core, so no extensions
+    # are installed.
+    # TEMPORARY: built from images/geoserver, the official 3.0.3 image plus current Ubuntu package
+    # updates; back to docker.osgeo.org/geoserver@<digest> once an official GeoServer image ships
+    # with current Ubuntu packages.
     image: ${COMPOSE_PROJECT_NAME}-geoserver
     build: ./images/geoserver
     environment:
