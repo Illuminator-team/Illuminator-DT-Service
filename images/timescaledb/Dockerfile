@@ -26,5 +26,8 @@ RUN rm -f /usr/bin/pgbackrest_exporter /usr/local/bin/pgbouncer_exporter /usr/lo
         libssh2-1 libsqlite3-0 libssl3 openssl libsasl2-2 libsasl2-modules-db \
         jq libjq1 libevent-2.1-7 libopenjp2-7 tar login passwd \
         ncurses-base ncurses-bin libncurses6 libncursesw6 libtinfo6 \
+        curl libcurl4 libcurl3-gnutls dpkg vim-common vim-tiny xxd \
+        python3-setuptools python3-pkg-resources \
+        gcc-12-base libgcc-s1 libstdc++6 libgfortran5 libquadmath0 \
     && rm -rf /var/lib/apt/lists/*
 USER postgres
