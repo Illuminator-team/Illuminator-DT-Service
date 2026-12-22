@@ -12,3 +12,11 @@ tls:
       defaultCertificate:
         certFile: /etc/traefik/certs/reformers01.ewi.tudelft.nl.crt
         keyFile: /etc/traefik/certs/reformers01.ewi.tudelft.nl.key
+
+  # Default for every router: TLS 1.2 or newer, ECDHE key exchange on P-384 or P-521 only.
+  options:
+    default:
+      minVersion: VersionTLS12
+      curvePreferences:
+        - secp384r1
+        - secp521r1
