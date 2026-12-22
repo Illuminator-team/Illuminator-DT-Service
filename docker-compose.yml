@@ -83,7 +83,12 @@ services:
         - "traefik.http.routers.policy-router.tls=true"
         # middleware needs to strip /policy-api so the Python code sees "/"
         - "traefik.http.middlewares.policy-strip.stripprefix.prefixes=/policy-api"
-        - "traefik.http.routers.policy-router.middlewares=policy-strip"
+        # At most 60 requests a minute per client address on average (bursts up to 30), so one client
+        # cannot keep the model computations busy; the dashboard sends one request per user action.
+        - "traefik.http.middlewares.policy-ratelimit.ratelimit.average=60"
+        - "traefik.http.middlewares.policy-ratelimit.ratelimit.period=1m"
+        - "traefik.http.middlewares.policy-ratelimit.ratelimit.burst=30"
+        - "traefik.http.routers.policy-router.middlewares=policy-ratelimit,policy-strip"
         - "traefik.http.services.policy-service.loadbalancer.server.port=8000"
       restart: always
 
@@ -657,10 +662,13 @@ services:
   ## Use TimescaleDB for permanent storage of time series data.
   ## ----------------------------------------------------------
   timescale:
-    # PostgreSQL 17 with TimescaleDB 2.31 and PostGIS 3.6 (digest-pinned; the pg14-latest tag has not
-    # been rebuilt since April 2023). Data lives in the timescale-pg17-data volume; the old
-    # timescale-data volume is kept untouched for rollback.
-    image: &timescale-image timescale/timescaledb-ha@sha256:3f0b3f6bdf4912878444a36e6113a18346309583c4d1a61d81a0c511342a1afd
+    # PostgreSQL 17 with TimescaleDB 2.31 and PostGIS 3.6. Data lives in the timescale-pg17-data
+    # volume; the old timescale-data volume is kept untouched for rollback.
+    # TEMPORARY: built from images/timescaledb, the digest-pinned official image with current Ubuntu
+    # package updates and without unused tools (see that Dockerfile for when to switch back).
+    # The name keeps "timescaledb-ha" for scripts/preflight-timescale.sh.
+    image: &timescale-image ${COMPOSE_PROJECT_NAME}-timescaledb-ha
+    build: ./images/timescaledb
     environment:
       POSTGRES_USER: ${POSTGRES_ADMIN_USER}
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD}
@@ -684,6 +692,9 @@ services:
   ## ------------------------------------------------------------------------------
   timescale-guard:
     image: *timescale-image
+    # Same build as timescale: the image is built locally, so Compose must never try to pull it
+    # (`pull --ignore-buildable` skips only services that have a build).
+    build: ./images/timescaledb
     user: root
     entrypoint: ["sh", "/guard.sh"]
     environment:
@@ -738,7 +749,7 @@ services:
   ## Use grafana for visualization of data in the timescale DB.
   ## ----------------------------------------------------------
   grafana:
-    image: grafana/grafana@sha256:29019833a04e907bfcf9f1e02a5f17aaed87398718a8612529a9b80c4980e00c # 13.0.15 (grafana/grafana is the OSS image; grafana-oss gets no updates since 13.0.2)
+    image: grafana/grafana@sha256:5cf32674cdaa0bea5946ed2cfa4aa99ed7dc14e1665f365d6b45828e1c3d6e29 # 13.0.16 (grafana/grafana is the OSS image; grafana-oss gets no updates since 13.0.2)
     environment:
       # Not published through Traefik (the dashboard does not use Grafana).
       # Use it through an SSH tunnel: ssh -L 3300:127.0.0.1:3300 <server>, then
@@ -812,7 +823,7 @@ services:
   ## Use a reverse proxy to secure this RDP deployment.
   ## --------------------------------------------------
   reverse-proxy:
-    image: traefik@sha256:35f381f250fd96d26d1147cd0a16142febfe80722d512eacaaf634ba19996918 # traefik v3.7.22
+    image: traefik@sha256:b6dce0b5902ca369f049d44a97f4932856472682764e2572f760694a9e61c968 # traefik v3.7.23
     user: root
     ports:
       - "80:80"
@@ -857,9 +868,13 @@ services:
   ## Accessible at: http://localhost/geoserver and https://localhost/geoserver
   ## --------------------------------------------------
   geo:
-    # Official GeoServer image (same 3.0.2 release as the former kartoza image, current OS packages).
-    # PostGIS stores and SLD styles are part of the core, so no extensions are installed.
-    image: docker.osgeo.org/geoserver@sha256:5a372d4988116e8f62c71ae5ff6eb8d433967697670fb1dec15379bf476721fe # 3.0.2
+    # Official GeoServer 3.0.3. PostGIS stores and SLD styles are part of the core, so no extensions
+    # are installed.
+    # TEMPORARY: built from images/geoserver, the official 3.0.3 image plus current Ubuntu package
+    # updates; back to docker.osgeo.org/geoserver@<digest> once an official GeoServer image ships
+    # with current Ubuntu packages.
+    image: ${COMPOSE_PROJECT_NAME}-geoserver
+    build: ./images/geoserver
     environment:
       - GEOSERVER_ADMIN_USER=${GEOSERVER_ADMIN_USER:?set GEOSERVER_ADMIN_USER in .env}
       - GEOSERVER_ADMIN_PASSWORD=${GEOSERVER_ADMIN_PASSWORD:?set GEOSERVER_ADMIN_PASSWORD in .env}
@@ -895,6 +910,20 @@ services:
     restart: always
     labels:
       - "traefik.enable=true"
+      # Public: only the OGC service endpoints (exact paths) that the dashboard and GIS clients use.
+      - "traefik.http.routers.geoserver-ows.rule=Host(`reformers01.ewi.tudelft.nl`) && (Path(`/geoserver/ows`) || Path(`/geoserver/wfs`) || Path(`/geoserver/wms`) || Path(`/geoserver/rdp/ows`) || Path(`/geoserver/rdp/wfs`) || Path(`/geoserver/rdp/wms`))"
+      - "traefik.http.routers.geoserver-ows.priority=200"
+      - "traefik.http.routers.geoserver-ows.entrypoints=web,websecure"
+      - "traefik.http.routers.geoserver-ows.tls=true"
+      - "traefik.http.routers.geoserver-ows.service=service-geoserver"
+      # Public OGC requests are served anonymously: any Authorization header is dropped.
+      - "traefik.http.middlewares.geoserver-anonymous.headers.customrequestheaders.Authorization="
+      - "traefik.http.routers.geoserver-ows.middlewares=geoserver-anonymous"
+      # Everything else under /geoserver (web admin, REST API, login, GeoWebCache): TU Delft network only
+      # (docker-compose.local.yml widens this to local addresses for development and CI).
+      - "traefik.http.middlewares.geoserver-admin-allowlist.ipallowlist.sourcerange=130.161.0.0/16,131.180.0.0/16,145.94.0.0/16"
+      - "traefik.http.routers.geoserver.middlewares=geoserver-admin-allowlist"
+      - "traefik.http.routers.geoserver.priority=100"
       - "traefik.http.routers.geoserver.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/geoserver`)"
       - "traefik.http.routers.geoserver.entrypoints=web,websecure"
       - "traefik.http.routers.geoserver.tls=true"
@@ -977,22 +1006,6 @@ services:
     volumes:
       - ./policy-tool-frontend/data/alkmaar_energy_map.geojson:/data/alkmaar_energy_map.geojson:ro
     restart: unless-stopped
-
-  ## ---------------------------------------------------------------------------------
-  ## For debugging: use Redis Insight browser to explore the content of redis streams.
-  ## ---------------------------------------------------------------------------------
-  redis-insight:
-    image: redis/redisinsight@sha256:b5e19ee240abef6edb435871b90ff8a210995422e8e018ab61c0339d318a1f84 # 3.8.0
-    restart: always
-    environment:
-      - RI_REDIS_HOST0=redis
-      - RI_REDIS_PORT0=6379
-      - RI_REDIS_PASSWORD0=${REDIS_PASSWORD}
-      - RI_REDIS_ALIAS0=Tutorial Redis Database
-    ports:
-      - "127.0.0.1:5540:5540"
-    depends_on:
-      - redis
 
 
 volumes:
