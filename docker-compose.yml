@@ -8,7 +8,7 @@ x-grid-crosswalk-image: &grid-crosswalk-image
   image: ghcr.io/jortgroen/liander-grid-crosswalk@sha256:f17e0a27f665a8885aa1f527359c22889ce5d2e3ead14dc4eb5d0e582154774e
 
 x-congestion-image: &congestion-image
-  image: ghcr.io/jortgroen/congestion-backend@sha256:a09ac9cdf616244fde53e74e023b73df110329a972acea96dcda1c0eabc18140
+  image: ghcr.io/jortgroen/congestion-backend@sha256:3277b0f70731cd4dd8af5111a723dfe2d932084c3915de97cccc5381c6e304d2
 
 x-wind-image: &wind-image
   image: ghcr.io/jortgroen/wind-turbine-map-api@sha256:66f97333bea9ab3cce5d6704abee4a408086cf75ed55f05e86382decadc51419
@@ -445,6 +445,14 @@ services:
       PV_EXPECTED_RELEASE_COMMIT: 0d40dbfa6d30b96b01f1d4e633c13b42c654c1d0
       PV_EXPECTED_CONTAINER_IMAGE: ghcr.io/jortgroen/pv-map-api@sha256:d35b73fc88dcdb959f8084ede6348e148039ab530282ac1e779a58f6129cf428
       PV_EXPECTED_MODEL_VERSION: 0.3.0
+      # Private data package of the electrification scenario. Without it that endpoint answers 503.
+      SCENARIO_PACKAGE_DIR: /app/data/scenario-packages/alkmaar-2023-1
+      # Most detailed view the server releases: added_load, metrics or full. The last two make
+      # modelled station load public; raise it only with the owner's approval.
+      SCENARIO_MAX_VIEW: added_load
+    volumes:
+      - scenario-packages:/app/data/scenario-packages:ro
+    mem_limit: 1g
     healthcheck:
       test:
         - CMD
@@ -461,7 +469,11 @@ services:
       - "traefik.http.routers.congestion-api.entrypoints=web,websecure"
       - "traefik.http.routers.congestion-api.tls=true"
       - "traefik.http.middlewares.congestion-api-strip.stripprefix.prefixes=/models/congestion"
-      - "traefik.http.routers.congestion-api.middlewares=congestion-api-strip"
+      # At most 60 requests a minute per client address on average (bursts up to 30), as for the policy API.
+      - "traefik.http.middlewares.congestion-api-ratelimit.ratelimit.average=60"
+      - "traefik.http.middlewares.congestion-api-ratelimit.ratelimit.period=1m"
+      - "traefik.http.middlewares.congestion-api-ratelimit.ratelimit.burst=30"
+      - "traefik.http.routers.congestion-api.middlewares=congestion-api-ratelimit,congestion-api-strip"
       - "traefik.http.services.congestion-api.loadbalancer.server.port=8080"
     restart: unless-stopped
 
@@ -1024,3 +1036,4 @@ volumes:
   heat-model-data:
   ev-generated-outputs:
   consumption-model-data:
+  scenario-packages:  # filled by hand; modelled station load, never public

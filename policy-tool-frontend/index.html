@@ -236,6 +236,55 @@
                 </div>
             </div>
         </div>
+
+        <div class="transformer-profile-tool electrification-tool">
+            <div class="control-label">Heating electrification</div>
+            <fieldset id="electrification-controls" class="electrification-controls">
+                <label class="visibility-item" for="electrification-pick">
+                    <input type="checkbox" id="electrification-pick">
+                    <span>Select postcodes by clicking the map (gas or electricity layer)</span>
+                </label>
+                <label class="slider-label" for="electrification-input">Or type or paste postcodes</label>
+                <textarea id="electrification-input" rows="2" placeholder="1811AB, 1811AC"></textarea>
+                <div class="electrification-buttons">
+                    <button type="button" id="electrification-add" class="secondary-btn">ADD</button>
+                    <button type="button" id="electrification-clear" class="secondary-btn" disabled>CLEAR</button>
+                </div>
+                <div id="electrification-target" class="scenario-target" data-state="empty">
+                    <span>Selected</span>
+                    <strong id="electrification-count">0 postcodes</strong>
+                </div>
+                <p id="electrification-list" class="electrification-note"></p>
+                <div class="slider-unit">
+                    <div class="slider-header">
+                        <label class="slider-label" for="electrification-fraction">Gas heating replaced by heat pumps</label>
+                        <span class="slider-pct" id="electrification-fraction-value">50%</span>
+                    </div>
+                    <input type="range" class="side-slider" id="electrification-fraction" min="0" max="100" value="50">
+                </div>
+                <div class="slider-unit slider-header">
+                    <label class="slider-label" for="electrification-cop">Heat pump COP</label>
+                    <input type="number" id="electrification-cop" min="1" max="6" step="0.1" value="3">
+                </div>
+                <div class="profile-stage-control electrification-views" role="group" aria-label="View">
+                    <button type="button" data-electrification-view="full" aria-pressed="false">A: LOAD CURVE</button>
+                    <button type="button" data-electrification-view="metrics" aria-pressed="false">B: METRICS</button>
+                    <button type="button" data-electrification-view="added_load" aria-pressed="true">C: ADDED LOAD</button>
+                </div>
+            </fieldset>
+            <button type="button" id="electrification-run" class="secondary-btn" disabled>CALCULATE</button>
+            <div id="electrification-status" class="profile-status" aria-live="polite"></div>
+            <div id="electrification-output" hidden>
+                <div id="electrification-results"></div>
+                <label class="profile-transformer-control" for="electrification-chart-select">
+                    <span>Chart</span>
+                    <select id="electrification-chart-select"></select>
+                </label>
+                <div class="scenario-graph transformer-profile-graph">
+                    <canvas id="electrification-canvas"></canvas>
+                </div>
+            </div>
+        </div>
     </section>
 </div>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -243,6 +292,8 @@
     <script src="map-data.js"></script>
     <script src="heat-visualization.js"></script>
     <script src="transformer-profiles.js"></script>
+    <script src="electrification-scenario.js"></script>
+    <script src="electrification-panel.js"></script>
     <script src="script.js"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>

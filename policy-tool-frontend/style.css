@@ -235,6 +235,75 @@ button:disabled {
     color: #fff;
 }
 
+.electrification-tool {
+    margin-top: 24px;
+}
+
+.electrification-controls {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.electrification-controls textarea {
+    width: 100%;
+    margin: 6px 0;
+    box-sizing: border-box;
+    font: inherit;
+    font-size: 11px;
+    resize: vertical;
+}
+
+.electrification-controls input[type="number"] {
+    width: 60px;
+}
+
+.electrification-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.electrification-views {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.electrification-views button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+}
+
+.electrification-note {
+    margin: 6px 0 12px;
+    color: var(--text-muted);
+    font-size: 10px;
+    line-height: 1.4;
+}
+
+.electrification-area h4 {
+    margin: 14px 0 4px;
+    font-size: 11px;
+}
+
+.electrification-table {
+    width: 100%;
+    margin-bottom: 8px;
+    border-collapse: collapse;
+    font-size: 10px;
+}
+
+.electrification-table th,
+.electrification-table td {
+    padding: 3px 0 3px 6px;
+    border-bottom: 1px solid var(--border-muted);
+    text-align: right;
+}
+
+.electrification-table th:first-child {
+    padding-left: 0;
+    text-align: left;
+}
+
 .profile-summary {
     display: flex;
     justify-content: space-between;

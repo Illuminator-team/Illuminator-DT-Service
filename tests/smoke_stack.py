@@ -1346,7 +1346,7 @@ def check_congestion_model_api(client: SmokeClient) -> None:
         metadata.get("service") == "congestion-backend",
         "Congestion service identity drift",
     )
-    require(metadata.get("service_version") == "0.4.1", "Congestion version drift")
+    require(metadata.get("service_version") == "0.5.0", "Congestion version drift")
     require(metadata.get("contract_version") == "1.0.0", "Congestion contract drift")
     require(metadata.get("temporal_resolution") == "PT15M", "Congestion resolution drift")
     require(metadata.get("canonical_unit") == "kW", "Congestion unit drift")
@@ -1405,6 +1405,25 @@ def check_congestion_model_api(client: SmokeClient) -> None:
         == ["lv_mv_transformer", "mv_hv_transformer"],
         "Congestion target hierarchy drift",
     )
+
+    # The private data package is not in the repository, so CI runs without it.
+    scenario = metadata.get("electrification_scenario", {})
+    require(scenario.get("synthetic") is not True, "Electrification uses synthetic data")
+    require(
+        scenario.get("most_detailed_view") == "added_load",
+        "Electrification releases more station data than approved",
+    )
+    try:
+        client.post_json(
+            "/models/congestion/scenarios/electrification",
+            {"postcodes": ["1811AA"], "electrified_fraction": 0.5},
+            expected_status=200,
+        )
+        answer = "available"
+    except urllib.error.HTTPError as exc:
+        require(exc.code == 503, f"Electrification scenario returned HTTP {exc.code}")
+        answer = "unavailable"
+    require(answer == scenario.get("status"), "Electrification status does not match its answer")
 
 
 def check_transformer_profile_orchestration(

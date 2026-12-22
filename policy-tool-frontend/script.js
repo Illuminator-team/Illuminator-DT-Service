@@ -10,6 +10,10 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
 }).addTo(map);
 
 let pc6Layer;
+// A browser can combine a cached older index.html, without the electrification panel, with this file.
+const hasElectrificationPanel = typeof ElectrificationScenario !== 'undefined'
+    && typeof initializeElectrificationPanel === 'function'
+    && document.getElementById('electrification-controls') !== null;
 let pvLayer;
 let gridLineLayers = {};
 let gridTransformerLayers = {};
@@ -204,6 +208,13 @@ function style(feature) {
         styleObj.opacity = 1.0;
     } else {
         styleObj.fillColor = colorActual;
+    }
+
+    if (hasElectrificationPanel
+        && electrificationSelection.has(ElectrificationScenario.normalizePostcode(pc))) {
+        styleObj.weight = 3;
+        styleObj.color = '#6c2eb9';
+        styleObj.opacity = 1.0;
     }
 
     return styleObj;
@@ -716,6 +727,10 @@ async function loadMap() {
                         pc6Layer.resetStyle(e.target);
                     },
                     click: (e) => {
+                        if (hasElectrificationPanel && electrificationPicking()) {
+                            toggleElectrificationPostcode(feature.properties.postcode6);
+                            return;
+                        }
                         updateSidePanel(feature.properties);
                         map.fitBounds(e.target.getBounds(), { padding: [40, 40], maxZoom: 17 });
                     }
@@ -2267,4 +2282,7 @@ function openChartModal() {
 // Run
 initializeScenarioControls();
 initializeTransformerProfileControls();
+if (hasElectrificationPanel) {
+    initializeElectrificationPanel(() => pc6Layer?.setStyle(style));
+}
 loadMap();

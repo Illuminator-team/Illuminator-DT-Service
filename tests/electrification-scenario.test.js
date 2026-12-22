@@ -1,0 +1,130 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+
+const scenario = require('../policy-tool-frontend/electrification-scenario.js');
+
+const INPUT = { fraction: 0.5, cop: 3, view: 'added_load' };
+
+function reply(status, payload) {
+    return async () => ({ ok: status < 400, status, json: async () => payload });
+}
+
+test('postcodes are read from any list, with or without a space', () => {
+    assert.deepEqual(scenario.parsePostcodes('1811ab, 1811 AC;1811AD\n1811AB'), {
+        postcodes: ['1811AB', '1811AC', '1811AD'], invalid: []
+    });
+    assert.deepEqual(scenario.parsePostcodes('1811AB 181 0811AC 1811ABC'), {
+        postcodes: ['1811AB'], invalid: ['181', '0811AC', '1811ABC']
+    });
+    assert.deepEqual(scenario.parsePostcodes(''), { postcodes: [], invalid: [] });
+});
+
+test('a request holds each selected postcode once, sorted', () => {
+    assert.deepEqual(scenario.buildRequest(new Set(['1811AC', '1811 ab', '1811AB']), INPUT), {
+        postcodes: ['1811AB', '1811AC'], electrified_fraction: 0.5, cop: 3, view: 'added_load'
+    });
+});
+
+test('a request outside the limits of the service is not sent', () => {
+    const many = Array.from({ length: 1501 }, (_, i) => `${1000 + i}AA`);
+    assert.throws(() => scenario.buildRequest([], INPUT), /at least one/);
+    assert.throws(() => scenario.buildRequest(many, INPUT), /at most 1500/);
+    assert.throws(() => scenario.buildRequest(['1811AB'], { ...INPUT, fraction: 1.1 }), /share/);
+    assert.throws(() => scenario.buildRequest(['1811AB'], { ...INPUT, cop: Number('') }), /COP/);
+    assert.throws(() => scenario.buildRequest(['1811AB'], { ...INPUT, view: 'x' }), /view/);
+});
+
+test('the server decides which views are offered', () => {
+    const views = (value) => scenario.allowedViews({ electrification_scenario: value });
+    assert.deepEqual(views({ status: 'available', most_detailed_view: 'added_load' }), ['added_load']);
+    assert.deepEqual(views({ status: 'available', most_detailed_view: 'full' }), scenario.VIEWS);
+    assert.deepEqual(views({ status: 'available', most_detailed_view: 'other' }), []);
+    assert.deepEqual(views({ status: 'unavailable', most_detailed_view: 'full' }), []);
+    // the congestion image before 0.5.0 has no such key
+    assert.deepEqual(views(undefined), []);
+});
+
+test('errors become a sentence for the user', async () => {
+    const run = (status, payload) => scenario.run(reply(status, payload), {});
+    await assert.rejects(run(429, null), /Too many requests/);
+    await assert.rejects(run(404, { detail: 'Not Found' }), /not available right now/);
+    await assert.rejects(run(503, { error: { code: 'SCENARIO_BUSY' } }), /busy/);
+    await assert.rejects(run(503, { error: { code: 'SCENARIO_DATA_UNAVAILABLE' } }), /not available/);
+    await assert.rejects(run(403, { error: { code: 'SCENARIO_VIEW_NOT_ALLOWED' } }), /view/);
+    await assert.rejects(run(500, null), /failed \(500\)/);
+});
+
+test('a run posts JSON to the congestion service', async () => {
+    let call;
+    const result = await scenario.run(async (url, options) => {
+        call = { url, options };
+        return { ok: true, status: 200, json: async () => ({ view: 'added_load' }) };
+    }, { cop: 3 });
+    assert.equal(call.url, '/models/congestion/scenarios/electrification');
+    assert.equal(call.options.method, 'POST');
+    assert.equal(call.options.body, '{"cop":3}');
+    assert.deepEqual(result, { view: 'added_load' });
+});
+
+test('days stay 24 hours apart over a clock change', () => {
+    const points = scenario.dailyPoints('2023-03-25', [1, 2, 3]);
+    assert.deepEqual(points.map(({ x }) => new Date(x).toISOString().slice(0, 10)),
+        ['2023-03-25', '2023-03-26', '2023-03-27']);
+    assert.throws(() => scenario.dailyPoints('x', [1]), /invalid start date/);
+    const quarters = scenario.quarterPoints('2022-12-31T23:00:00Z', [1, 2]);
+    assert.equal(quarters[1].x - quarters[0].x, 900000);
+});
+
+test('left out postcodes are counted by reason', () => {
+    assert.deepEqual(scenario.excludedSummary([
+        { pc6: '1811AB', reason: 'no_gas_data' }, { pc6: '1811AC', reason: 'no_gas_data' },
+        { pc6: '1811AD', reason: 'no_published_supply_area' }
+    ]), ['2: gas use not published', '1: no known supply area, heat results only']);
+});
+
+test('the page has every element the panel uses and loads the files in order', () => {
+    const folder = path.join(__dirname, '../policy-tool-frontend');
+    const html = fs.readFileSync(path.join(folder, 'index.html'), 'utf8');
+    const panel = fs.readFileSync(path.join(folder, 'electrification-panel.js'), 'utf8');
+    const ids = [...panel.matchAll(/electrificationElement\('([a-z-]+)'\)/g)].map((m) => m[1]);
+    assert.ok(ids.length > 10);
+    ids.forEach((id) => assert.ok(html.includes(`id="electrification-${id}"`), id));
+    scenario.VIEWS.forEach((view) => assert.ok(html.includes(`data-electrification-view="${view}"`)));
+    const order = ['electrification-scenario.js', 'electrification-panel.js', '"script.js"']
+        .map((name) => html.indexOf(name));
+    assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2]);
+});
+
+test('a map click during a calculation does not change the selection', () => {
+    const source = fs.readFileSync(
+        path.join(__dirname, '../policy-tool-frontend/electrification-panel.js'), 'utf8'
+    );
+    const elements = {};
+    const context = vm.createContext({
+        ElectrificationScenario: scenario,
+        document: {
+            getElementById: (id) => (elements[id] ??= { dataset: {} }),
+            querySelectorAll: () => []
+        }
+    });
+    vm.runInContext(source, context);
+    const evaluate = (code) => vm.runInContext(code, context);
+    evaluate("toggleElectrificationPostcode('1811AB'); electrificationRunning = true;");
+    evaluate("toggleElectrificationPostcode('1811AC'); toggleElectrificationPostcode('1811AB');");
+    assert.equal(evaluate("[...electrificationSelection].join()"), '1811AB');
+    evaluate("electrificationRunning = false; toggleElectrificationPostcode('1811AC');");
+    assert.equal(evaluate("[...electrificationSelection].join()"), '1811AB,1811AC');
+});
+
+test('the map script checks for the panel before every use', () => {
+    const script = fs.readFileSync(
+        path.join(__dirname, '../policy-tool-frontend/script.js'), 'utf8'
+    );
+    const rest = script
+        .replace(/const hasElectrificationPanel = [^;]+;/, '')
+        .replace(/if \(hasElectrificationPanel[^{]*\{[^}]*\}/g, '');
+    assert.doesNotMatch(rest, /electrification[A-Z]|Electrification[A-Z]/);
+});
