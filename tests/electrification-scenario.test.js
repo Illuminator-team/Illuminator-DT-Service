@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const vm = require('node:vm');
 
 const scenario = require('../policy-tool-frontend/electrification-scenario.js');
 
@@ -95,4 +96,35 @@ test('the page has every element the panel uses and loads the files in order', (
     const order = ['electrification-scenario.js', 'electrification-panel.js', '"script.js"']
         .map((name) => html.indexOf(name));
     assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2]);
+});
+
+test('a map click during a calculation does not change the selection', () => {
+    const source = fs.readFileSync(
+        path.join(__dirname, '../policy-tool-frontend/electrification-panel.js'), 'utf8'
+    );
+    const elements = {};
+    const context = vm.createContext({
+        ElectrificationScenario: scenario,
+        document: {
+            getElementById: (id) => (elements[id] ??= { dataset: {} }),
+            querySelectorAll: () => []
+        }
+    });
+    vm.runInContext(source, context);
+    const evaluate = (code) => vm.runInContext(code, context);
+    evaluate("toggleElectrificationPostcode('1811AB'); electrificationRunning = true;");
+    evaluate("toggleElectrificationPostcode('1811AC'); toggleElectrificationPostcode('1811AB');");
+    assert.equal(evaluate("[...electrificationSelection].join()"), '1811AB');
+    evaluate("electrificationRunning = false; toggleElectrificationPostcode('1811AC');");
+    assert.equal(evaluate("[...electrificationSelection].join()"), '1811AB,1811AC');
+});
+
+test('the map script checks for the panel before every use', () => {
+    const script = fs.readFileSync(
+        path.join(__dirname, '../policy-tool-frontend/script.js'), 'utf8'
+    );
+    const rest = script
+        .replace(/const hasElectrificationPanel = [^;]+;/, '')
+        .replace(/if \(hasElectrificationPanel[^{]*\{[^}]*\}/g, '');
+    assert.doesNotMatch(rest, /electrification[A-Z]|Electrification[A-Z]/);
 });

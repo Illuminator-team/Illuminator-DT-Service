@@ -53,6 +53,8 @@ function resetElectrificationResult() {
 }
 
 function toggleElectrificationPostcode(value) {
+    // The other inputs are disabled during a run; the map is not.
+    if (electrificationRunning) return;
     const postcode = ElectrificationScenario.normalizePostcode(value);
     if (!electrificationSelection.delete(postcode)) electrificationSelection.add(postcode);
     resetElectrificationResult();
