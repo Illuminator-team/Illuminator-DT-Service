@@ -83,7 +83,12 @@ services:
         - "traefik.http.routers.policy-router.tls=true"
         # middleware needs to strip /policy-api so the Python code sees "/"
         - "traefik.http.middlewares.policy-strip.stripprefix.prefixes=/policy-api"
-        - "traefik.http.routers.policy-router.middlewares=policy-strip"
+        # At most 60 requests a minute per client address on average (bursts up to 30), so one client
+        # cannot keep the model computations busy; the dashboard sends one request per user action.
+        - "traefik.http.middlewares.policy-ratelimit.ratelimit.average=60"
+        - "traefik.http.middlewares.policy-ratelimit.ratelimit.period=1m"
+        - "traefik.http.middlewares.policy-ratelimit.ratelimit.burst=30"
+        - "traefik.http.routers.policy-router.middlewares=policy-ratelimit,policy-strip"
         - "traefik.http.services.policy-service.loadbalancer.server.port=8000"
       restart: always
 
@@ -895,6 +900,20 @@ services:
     restart: always
     labels:
       - "traefik.enable=true"
+      # Public: only the OGC service endpoints (exact paths) that the dashboard and GIS clients use.
+      - "traefik.http.routers.geoserver-ows.rule=Host(`reformers01.ewi.tudelft.nl`) && (Path(`/geoserver/ows`) || Path(`/geoserver/wfs`) || Path(`/geoserver/wms`) || Path(`/geoserver/rdp/ows`) || Path(`/geoserver/rdp/wfs`) || Path(`/geoserver/rdp/wms`))"
+      - "traefik.http.routers.geoserver-ows.priority=200"
+      - "traefik.http.routers.geoserver-ows.entrypoints=web,websecure"
+      - "traefik.http.routers.geoserver-ows.tls=true"
+      - "traefik.http.routers.geoserver-ows.service=service-geoserver"
+      # Public OGC requests are served anonymously: any Authorization header is dropped.
+      - "traefik.http.middlewares.geoserver-anonymous.headers.customrequestheaders.Authorization="
+      - "traefik.http.routers.geoserver-ows.middlewares=geoserver-anonymous"
+      # Everything else under /geoserver (web admin, REST API, login, GeoWebCache): TU Delft network only
+      # (docker-compose.local.yml widens this to local addresses for development and CI).
+      - "traefik.http.middlewares.geoserver-admin-allowlist.ipallowlist.sourcerange=130.161.0.0/16,131.180.0.0/16,145.94.0.0/16"
+      - "traefik.http.routers.geoserver.middlewares=geoserver-admin-allowlist"
+      - "traefik.http.routers.geoserver.priority=100"
       - "traefik.http.routers.geoserver.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/geoserver`)"
       - "traefik.http.routers.geoserver.entrypoints=web,websecure"
       - "traefik.http.routers.geoserver.tls=true"
