@@ -206,6 +206,12 @@ function style(feature) {
         styleObj.fillColor = colorActual;
     }
 
+    if (electrificationSelection.has(ElectrificationScenario.normalizePostcode(pc))) {
+        styleObj.weight = 3;
+        styleObj.color = '#6c2eb9';
+        styleObj.opacity = 1.0;
+    }
+
     return styleObj;
 }
 
@@ -716,6 +722,10 @@ async function loadMap() {
                         pc6Layer.resetStyle(e.target);
                     },
                     click: (e) => {
+                        if (electrificationPicking()) {
+                            toggleElectrificationPostcode(feature.properties.postcode6);
+                            return;
+                        }
                         updateSidePanel(feature.properties);
                         map.fitBounds(e.target.getBounds(), { padding: [40, 40], maxZoom: 17 });
                     }
@@ -2267,4 +2277,5 @@ function openChartModal() {
 // Run
 initializeScenarioControls();
 initializeTransformerProfileControls();
+initializeElectrificationPanel(() => pc6Layer?.setStyle(style));
 loadMap();

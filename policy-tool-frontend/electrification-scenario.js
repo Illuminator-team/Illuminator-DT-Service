@@ -1,0 +1,104 @@
+(function (root, factory) {
+    const api = factory();
+    if (typeof module === 'object' && module.exports) module.exports = api;
+    root.ElectrificationScenario = api;
+}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+    'use strict';
+
+    const SERVICE = '/models/congestion';
+    const MAX_POSTCODES = 1500;
+    // From least to most station data. The server decides how far it goes.
+    const VIEWS = Object.freeze(['added_load', 'metrics', 'full']);
+    // Only the first two are missing from the heat totals.
+    const REASONS = Object.freeze({
+        no_address_data: 'no address data',
+        no_gas_data: 'gas use not published',
+        no_published_supply_area: 'no known supply area, heat results only'
+    });
+
+    function normalizePostcode(value) {
+        return String(value ?? '').replace(/\s+/g, '').toUpperCase();
+    }
+
+    // Accepts any separators, and postcodes written as 1811AB or 1811 AB.
+    function parsePostcodes(text) {
+        const found = [];
+        const rest = String(text ?? '').toUpperCase()
+            .replace(/(?<![0-9A-Z])([1-9][0-9]{3})\s?([A-Z]{2})(?![0-9A-Z])/g, (_, digits, letters) => {
+                found.push(digits + letters);
+                return ' ';
+            });
+        const invalid = rest.split(/[\s,;]+/).filter(Boolean);
+        return { postcodes: [...new Set(found)], invalid };
+    }
+
+    function allowedViews(metadata) {
+        const scenario = metadata?.electrification_scenario;
+        if (scenario?.status !== 'available') return [];
+        const last = VIEWS.indexOf(scenario.most_detailed_view);
+        return VIEWS.slice(0, last + 1);
+    }
+
+    function buildRequest(postcodes, { fraction, cop, view }) {
+        const selected = [...new Set([...postcodes].map(normalizePostcode))].sort();
+        if (!selected.length) throw new Error('Select at least one postcode.');
+        if (selected.length > MAX_POSTCODES) {
+            throw new Error(`Select at most ${MAX_POSTCODES} postcodes.`);
+        }
+        if (!(fraction >= 0 && fraction <= 1)) throw new Error('The share must be 0 to 100%.');
+        if (!(cop >= 1 && cop <= 6)) throw new Error('The COP must be between 1 and 6.');
+        if (!VIEWS.includes(view)) throw new Error('Unknown view.');
+        return { postcodes: selected, electrified_fraction: fraction, cop, view };
+    }
+
+    function errorMessage(status, payload) {
+        if (status === 429) return 'Too many requests. Please wait a moment and try again.';
+        const code = payload?.error?.code ?? payload?.code;
+        if (code === 'SCENARIO_BUSY') return 'The server is busy. Try again in a few seconds.';
+        if (code === 'SCENARIO_VIEW_NOT_ALLOWED') return 'This view is not available on this server.';
+        if (status === 404 || status === 503) return 'This scenario is not available right now.';
+        return `The scenario failed (${status}).`;
+    }
+
+    function excludedSummary(excluded) {
+        const counts = new Map();
+        excluded.forEach(({ reason }) => counts.set(reason, (counts.get(reason) || 0) + 1));
+        return [...counts].map(([reason, count]) => `${count}: ${REASONS[reason] || reason}`);
+    }
+
+    // Local calendar days as UTC midnights, so a chart never shifts at a clock change.
+    function dailyPoints(startDate, values) {
+        const start = Date.parse(`${startDate}T00:00:00Z`);
+        if (Number.isNaN(start)) throw new Error('The scenario has an invalid start date.');
+        return values.map((y, day) => ({ x: start + day * 86400000, y }));
+    }
+
+    function quarterPoints(startTime, values) {
+        const start = Date.parse(startTime);
+        if (Number.isNaN(start)) throw new Error('The scenario has an invalid start time.');
+        return values.map((y, i) => ({ x: start + i * 900000, y }));
+    }
+
+    async function requestJson(fetchImpl, url, options) {
+        const response = await fetchImpl(url, options);
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !payload) throw new Error(errorMessage(response.status, payload));
+        return payload;
+    }
+
+    const loadMetadata = (fetchImpl) => requestJson(fetchImpl, `${SERVICE}/metadata`);
+    const run = (fetchImpl, body) => requestJson(
+        fetchImpl,
+        `${SERVICE}/scenarios/electrification`,
+        {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        }
+    );
+
+    return {
+        VIEWS, normalizePostcode, parsePostcodes, allowedViews, buildRequest, errorMessage,
+        excludedSummary, dailyPoints, quarterPoints, loadMetadata, run
+    };
+}));
