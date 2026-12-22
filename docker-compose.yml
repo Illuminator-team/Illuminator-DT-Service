@@ -32,7 +32,7 @@ services:
 
 #  --------------------------------------- PLAYGROUND ---------------------------------------
   policy-tool-frontend:
-      image: nginx@sha256:4c734d33ee731135dc9f2349914a34551c920f4451fca8bb05bf5880eb9079e8 # nginx:1.31.8-alpine-slim
+      image: nginx@sha256:4914b6d4001f5e5b0543ff428395c5ed68f636cd0316559d5f510bc2ec07f8ca # nginx:1.31.11-alpine-slim
       volumes:
         # Mount HTML/JS/CSS code
         - ./policy-tool-frontend:/usr/share/nginx/html/dashboard:ro
@@ -738,7 +738,7 @@ services:
   ## Use grafana for visualization of data in the timescale DB.
   ## ----------------------------------------------------------
   grafana:
-    image: grafana/grafana@sha256:9b031995a5483a44f80a5dd214a70cecb31448b42d765b44d3756e17b855775f # 13.0.13 (grafana/grafana is the OSS image; grafana-oss gets no updates since 13.0.2)
+    image: grafana/grafana@sha256:29019833a04e907bfcf9f1e02a5f17aaed87398718a8612529a9b80c4980e00c # 13.0.15 (grafana/grafana is the OSS image; grafana-oss gets no updates since 13.0.2)
     environment:
       # Not published through Traefik (the dashboard does not use Grafana).
       # Use it through an SSH tunnel: ssh -L 3300:127.0.0.1:3300 <server>, then
@@ -812,7 +812,7 @@ services:
   ## Use a reverse proxy to secure this RDP deployment.
   ## --------------------------------------------------
   reverse-proxy:
-    image: traefik@sha256:c1ea95f3b3eab04ba8868d201b8494e12284e424f7cec2127e3194bca1c6641c # traefik v3.7.18
+    image: traefik@sha256:35f381f250fd96d26d1147cd0a16142febfe80722d512eacaaf634ba19996918 # traefik v3.7.22
     user: root
     ports:
       - "80:80"
