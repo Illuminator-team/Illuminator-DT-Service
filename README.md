@@ -116,7 +116,6 @@ Local endpoints:
 - Heat model API: http://illuminator.localhost/models/heat/docs
 - EV model API: http://illuminator.localhost/models/ev/docs
 - Grafana: http://illuminator.localhost/grafana/
-- Redis Insight: http://localhost:5540/
 - Traefik dashboard: http://localhost:8080/dashboard/
 
 The local override uses HTTP so development does not depend on trusting a
@@ -227,6 +226,15 @@ separate, owner-approved actions. Follow the
 production Compose configuration, back up the current deployment, run the
 real-source acceptance checks, and preserve a rollback path. The workflow never
 deploys automatically.
+
+On the server, GeoServer's web admin, REST API, login and GeoWebCache paths are
+reachable only from the TU Delft network (130.161.0.0/16, 131.180.0.0/16,
+145.94.0.0/16). The OGC endpoints the dashboard and GIS clients use
+(`/geoserver/ows`, `/geoserver/wfs`, `/geoserver/wms` and the same under
+`/geoserver/rdp/`) stay public and are always served anonymously.
+`/policy-api` accepts at most 60 requests a minute per client address (bursts
+up to 30). The local override allows loopback and private addresses, so the
+local GeoServer endpoints above work unchanged.
 
 ## Documentation
 
