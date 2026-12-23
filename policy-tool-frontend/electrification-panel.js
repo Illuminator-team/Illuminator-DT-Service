@@ -49,6 +49,12 @@ function hideElectrificationResult() {
     if (electrificationChart) electrificationChart.destroy();
     electrificationChart = null;
     electrificationElement('output').hidden = true;
+    if (electrificationElement('dialog').open) electrificationElement('dialog').close();
+}
+
+function updateElectrificationLabels() {
+    electrificationElement('fraction-value').textContent = `${electrificationElement('fraction').value}%`;
+    electrificationElement('cop-value').textContent = electrificationNumber(electrificationElement('cop').value, 1);
 }
 
 function electrificationInputChanged() {
@@ -240,7 +246,9 @@ function electrificationChartData(result, choice) {
 
 function renderElectrificationChart() {
     if (!electrificationResult) return;
-    const choice = electrificationElement('chart-select').value;
+    const select = electrificationElement('chart-select');
+    const choice = select.value;
+    electrificationElement('dialog-title').textContent = select.selectedOptions[0].text;
     const { unit, timeUnit, datasets } = electrificationChartData(electrificationResult, choice);
     const font = { size: electrificationElement('dialog').open ? 13 : 10 };
     if (electrificationChart) electrificationChart.destroy();
@@ -342,8 +350,6 @@ function initializeElectrificationChartDialog() {
     const chart = electrificationElement('chart');
     const home = chart.parentElement;
     electrificationElement('enlarge').addEventListener('click', () => {
-        const select = electrificationElement('chart-select');
-        electrificationElement('dialog-title').textContent = select.selectedOptions[0].text;
         dialog.showModal();
         electrificationElement('dialog-body').append(chart);
         renderElectrificationChart();
@@ -372,14 +378,15 @@ async function initializeElectrificationPanel(onSelectionChange) {
         electrificationSelection.clear();
         electrificationSelectionChanged();
     });
-    electrificationElement('fraction').addEventListener('input', (event) => {
-        electrificationElement('fraction-value').textContent = `${event.target.value}%`;
-        electrificationInputChanged();
+    ['fraction', 'cop'].forEach((id) => {
+        electrificationElement(id).addEventListener('input', () => {
+            updateElectrificationLabels();
+            electrificationInputChanged();
+        });
     });
-    electrificationElement('cop').addEventListener('input', (event) => {
-        electrificationElement('cop-value').textContent = electrificationNumber(event.target.value, 1);
-        electrificationInputChanged();
-    });
+    // A browser can restore the sliders of an earlier visit, also after this script ran.
+    window.addEventListener('pageshow', updateElectrificationLabels);
+    updateElectrificationLabels();
     electrificationElement('retry').addEventListener('click', runElectrificationScenario);
     electrificationElement('chart-select').addEventListener('change', renderElectrificationChart);
     document.querySelectorAll('[data-electrification-view]').forEach((button) => {

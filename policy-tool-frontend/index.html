@@ -21,35 +21,35 @@
     <summary>Map layers</summary>
     <div class="radio-group">
         <div class="radio-item">
-            <input type="radio" name="layer" value="gas" id="r-gas" checked> 
+            <input type="radio" autocomplete="off" name="layer" value="gas" id="r-gas" checked> 
             <label for="r-gas">Gas use (m³)</label>
         </div>
         <div class="radio-item">
-            <input type="radio" name="layer" value="elec" id="r-elec"> 
+            <input type="radio" autocomplete="off" name="layer" value="elec" id="r-elec"> 
             <label for="r-elec">Electricity use (kWh)</label>
         </div>
         <div class="radio-item">
-            <input type="radio" name="layer" value="consumption_areas" id="r-consumption-areas">
+            <input type="radio" autocomplete="off" name="layer" value="consumption_areas" id="r-consumption-areas">
             <label for="r-consumption-areas">Consumption per buurt/wijk</label>
         </div>
         <div class="radio-item">
-            <input type="radio" name="layer" value="pv_capacity" id="r-pv-capacity">
+            <input type="radio" autocomplete="off" name="layer" value="pv_capacity" id="r-pv-capacity">
             <label for="r-pv-capacity">Solar capacity (kWp)</label>
         </div>
         <div class="radio-item">
-            <input type="radio" name="layer" value="ev_chargers" id="r-ev-chargers">
+            <input type="radio" autocomplete="off" name="layer" value="ev_chargers" id="r-ev-chargers">
             <label for="r-ev-chargers">Public EV chargers</label>
         </div>
         <div class="radio-item">
-            <input type="radio" name="layer" value="grid_network" id="r-grid-network">
+            <input type="radio" autocomplete="off" name="layer" value="grid_network" id="r-grid-network">
             <label for="r-grid-network">Electricity grid</label>
         </div>
         <div class="radio-item">
-            <input type="radio" name="layer" value="public_wind_turbines" id="r-wind-turbines">
+            <input type="radio" autocomplete="off" name="layer" value="public_wind_turbines" id="r-wind-turbines">
             <label for="r-wind-turbines">Wind turbines</label>
         </div>
         <div class="radio-item">
-            <input type="radio" name="layer" value="heat_network" id="r-heat-network">
+            <input type="radio" autocomplete="off" name="layer" value="heat_network" id="r-heat-network">
             <label for="r-heat-network">Heat network evidence</label>
         </div>
     </div>
@@ -194,12 +194,12 @@
                 <label for="electrification-fraction">Gas heating replaced by heat pumps</label>
                 <output id="electrification-fraction-value" for="electrification-fraction">50%</output>
             </div>
-            <input type="range" class="side-slider" id="electrification-fraction" min="0" max="100" value="50">
+            <input type="range" autocomplete="off" class="side-slider" id="electrification-fraction" min="0" max="100" value="50">
             <div class="slider-header">
                 <label for="electrification-cop" title="Heat delivered per unit of electricity, averaged over the season">Heat pump efficiency (COP)</label>
                 <output id="electrification-cop-value" for="electrification-cop">3,0</output>
             </div>
-            <input type="range" class="side-slider" id="electrification-cop" min="1" max="6" step="0.1" value="3">
+            <input type="range" autocomplete="off" class="side-slider" id="electrification-cop" min="1" max="6" step="0.1" value="3">
         </div>
 
         <div class="segmented" role="group" aria-label="View">
@@ -246,7 +246,7 @@
     <script src="map-data.js?v=dd1b5d0d"></script>
     <script src="heat-visualization.js?v=45ca9565"></script>
     <script src="electrification-scenario.js?v=a9c96205"></script>
-    <script src="electrification-panel.js?v=2b215c73"></script>
+    <script src="electrification-panel.js?v=2ddb66b5"></script>
     <script src="script.js?v=c903aaef"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
