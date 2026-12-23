@@ -6,7 +6,7 @@
     <title>Alkmaar Urban Energy Analytics</title>
     
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="style.css?v=37920550" />
+    <link rel="stylesheet" href="style.css?v=8ee1843e" />
 </head>
 <body>
 
@@ -38,6 +38,10 @@
             <label for="r-energy-profiles">Energy profiles per neighbourhood</label>
         </div>
         <div class="radio-item">
+            <input type="radio" autocomplete="off" name="layer" value="large_users" id="r-large-users">
+            <label for="r-large-users">Large electricity use and generation</label>
+        </div>
+        <div class="radio-item">
             <input type="radio" autocomplete="off" name="layer" value="consumption_areas" id="r-consumption-areas">
             <label for="r-consumption-areas">Modelled electricity use per area (2023)</label>
         </div>
@@ -62,6 +66,18 @@
             <label for="r-heat-network">Heat network evidence</label>
         </div>
     </div>
+    <fieldset id="large-visibility" class="grid-visibility" hidden>
+        <legend>Colour of the neighbourhoods</legend>
+        <label class="visibility-item" for="large-use">
+            <input type="radio" id="large-use" name="large-view" value="use" autocomplete="off" checked>
+            <span>Large use</span>
+        </label>
+        <label class="visibility-item" for="large-feed-in">
+            <input type="radio" id="large-feed-in" name="large-view" value="feedIn" autocomplete="off">
+            <span>Large feed-in</span>
+        </label>
+        <div id="large-stations"></div>
+    </fieldset>
     <fieldset id="grid-visibility" class="grid-visibility" hidden>
         <legend>Grid visibility</legend>
         <label class="visibility-item" for="grid-capacity-areas">
@@ -272,15 +288,17 @@
 </dialog>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="regions.js?v=c91f72ac"></script>
+    <script src="regions.js?v=30ab941b"></script>
     <script src="map-data.js?v=967604f8"></script>
     <script src="heat-visualization.js?v=d047de97"></script>
     <script src="heating-method.js?v=4d8d8662"></script>
     <script src="energy-profiles.js?v=b88489fb"></script>
     <script src="energy-profiles-panel.js?v=5b39d2a1"></script>
+    <script src="large-users.js?v=b9207ea6"></script>
+    <script src="large-users-panel.js?v=448c54a9"></script>
     <script src="electrification-scenario.js?v=f1baba4c"></script>
     <script src="electrification-panel.js?v=a423a579"></script>
-    <script src="script.js?v=5605433d"></script>
+    <script src="script.js?v=2ba06373"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0"></script>
 </body>

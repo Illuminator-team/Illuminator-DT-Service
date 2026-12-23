@@ -144,7 +144,7 @@ test('every local file is linked with the hash of its content, so a browser neve
     const folder = path.join(__dirname, '..', 'policy-tool-frontend');
     const html = fs.readFileSync(path.join(folder, 'index.html'), 'utf8');
     const links = [...html.matchAll(/(?:src|href)="([\w-]+\.(?:js|css))(?:\?v=(\w+))?"/g)];
-    assert.equal(links.length, 10);
+    assert.equal(links.length, 12);
     links.forEach(([, name, version]) => {
         const hash = crypto.createHash('sha256')
             .update(fs.readFileSync(path.join(folder, name))).digest('hex').slice(0, 8);

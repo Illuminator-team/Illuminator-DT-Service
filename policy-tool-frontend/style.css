@@ -351,6 +351,9 @@ a { color: var(--accent); }
     font-size: 11px;
 }
 
+#large-stations caption { padding: 8px 0 2px; font-size: 12px; font-weight: 600; text-align: left; }
+.visibility-item > input + span:last-child { grid-column: 2 / -1; }
+
 .visibility-item input {
     width: 14px;
     height: 14px;
