@@ -330,7 +330,19 @@ test('only the station with an outdated supply area has a note, with a warning w
         postcodes_included: 1, postcodes_in_area: 1, limit: null, station_status: 'available', series: null, congestion
     })})`).replace(/\s+/g, ' ');
     assert.match(markup('OS OUDORP 10-1i', [{}]), /OS HEILOO 10-1i.*Do not rely on them/);
+    assert.match(markup('OS OUDORP 10-1i', [{}]), /too high or too low/);
     assert.match(markup('OS OUDORP 10-1i', null), /OS HEILOO 10-1i/);
     assert.doesNotMatch(markup('OS OUDORP 10-1i', null), /Do not rely/);
     assert.doesNotMatch(markup('OS ALKMAAR 10-1i', [{}]), /HEILOO/);
+});
+
+test('the wind note names only the stations whose load is shown', () => {
+    const { REGIONS } = require('../policy-tool-frontend/regions.js');
+    const { evaluate } = panelContext();
+    evaluate(`electrificationRegion.windNote = ${JSON.stringify(REGIONS.alkmaar.windNote)};`);
+    const note = (...areas) => evaluate(`electrificationWindNote(${JSON.stringify({ supply_areas: areas
+        .map(([id, series]) => ({ supply_area_id: id, series, congestion: null })) })})`);
+    assert.match(note(['OS OUDORP 10-2i', {}], ['OS ALKMAAR 10-1i', {}]), /^ OS OUDORP 10-2i: the hours above capacity can be somewhat too low/);
+    assert.equal(note(['OS OUDORP 10-2i', null]), '');
+    assert.equal(note(['OS OUDORP 10-1i', {}], ['OS ALKMAAR 10-1i', {}]), '');
 });

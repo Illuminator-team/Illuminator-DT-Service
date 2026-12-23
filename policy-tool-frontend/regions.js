@@ -23,16 +23,22 @@
                 'OS PURMEREND SCHAEPMANSTRAAT 50-1i': 1240
             }),
             // The scenario waits for new station loads before it can use the newest capacity map; the grid layer does not.
-            mapNote: 'The electrification scenario still uses the edition of 20 September 2026: 57 postcodes have another station'
-                + ' there and 12 are missing. The largest group, 23 postcodes, belongs to OS HEILOO 10-1i here and to the stations'
+            mapNote: 'The electrification scenario still uses the edition of 20 September 2026: 56 postcodes have another station'
+                + ' there, 1 (1813BN) has a station only there and 12 are missing. The largest group, 23 postcodes, belongs to OS HEILOO 10-1i here and to the stations'
                 + ' of Oudorp in the scenario.',
             stationNotes: Object.freeze({
                 'OS OUDORP 10-1i': Object.freeze({
                     always: 'On the newest capacity map (December 2026) most of the Boekelermeer belongs to OS HEILOO 10-1i.'
                         + ' This scenario still counts it here.',
-                    load: 'The modelled load of this station still includes it, so the load and the hours above capacity can be'
-                        + ' too high. Do not rely on them.'
+                    load: 'The load and the hours above capacity can be too high or too low. Do not rely on them. Too high,'
+                        + ' because the modelled load still includes the Boekelermeer. Too low, because the model counts too much'
+                        + ' energy from the wind turbines here.'
                 })
+            }),
+            // The turbines have small rotors for their power; the wind part of these station loads does not account for that.
+            windNote: Object.freeze({
+                stations: Object.freeze(['OS OUDORP 10-2i', 'OS OTERLEEK 10-2i', 'OS OTERLEEK 10-4i']),
+                text: 'the hours above capacity can be somewhat too low, because the model probably counts too much wind energy.'
             }),
             heating: 'data/alkmaar_heating.geojson', profiles: 'data/profiles/alkmaar/',
             largeUsers: 'data/alkmaar_large_users.json'

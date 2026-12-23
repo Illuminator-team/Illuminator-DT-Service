@@ -153,6 +153,14 @@ const hasElectrificationResult = (result) => result.heat.gas_use_m3_before > 0;
 const isElectrificationWinterOther = (result) => Boolean(result.winter)
     && result.winter.weather_year !== result.provenance.load_year;
 
+// Only for stations with a station load on the screen, by name, so nobody reads it as a note about every station.
+function electrificationWindNote(result) {
+    const note = electrificationRegion.windNote;
+    const shown = result.supply_areas.filter((area) => note?.stations.includes(area.supply_area_id)
+        && (area.series || area.congestion)).map((area) => area.supply_area_id);
+    return shown.length ? ` ${shown.join(', ')}: ${note.text}` : '';
+}
+
 function electrificationLimitsMarkup(result) {
     const year = result.provenance.load_year;
     const weather = !result.winter ? `The heat demand follows the weather of ${year}, a mild year, with one fixed COP: in a cold winter the peak is
@@ -163,7 +171,7 @@ function electrificationLimitsMarkup(result) {
         ? `, and the load before the change keeps the weather of ${year}` : ''}.`
             : `The heat demand follows the weather of ${year}, a mild year. In a cold winter the peak is higher.`;
     return `<p class="electrification-warning">Transformers and cables in the neighbourhoods are not assessed; they can be
-        full earlier than the station. ${weather}</p>`;
+        full earlier than the station. ${weather}${escapeHtml(electrificationWindNote(result))}</p>`;
 }
 
 // The map shows the standard use, the scenario the use in the weather of one year.
