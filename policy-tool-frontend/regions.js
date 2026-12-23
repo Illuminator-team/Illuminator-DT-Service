@@ -11,6 +11,8 @@
             id: 'alkmaar', title: 'Alkmaar',
             feedInNote: 'The source calls the electricity fed into the grid "production" and does not explain the figure,'
                 + ' so it is less certain.',
+            gasNote: 'For homes in Alkmaar it is about 15% more than CBS reports for 2023. That was a mild year, which'
+                + ' probably explains a part.',
             path: '/dashboard/', center: [52.632, 4.753], example: '1811BB, 1822CC',
             // All postcodes of a supply area, also outside Alkmaar (capaciteitskaart, edition of 20 September 2026).
             areaPostcodes: Object.freeze({
