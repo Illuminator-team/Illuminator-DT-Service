@@ -380,7 +380,7 @@ function renderLayerStatus(source, fallbackReason = null) {
         : source === 'partial'
             ? 'Some sublayers unavailable'
             : source === 'published_file'
-                ? 'Published figures, 2025'
+                ? (currentMetric === 'heating_method' ? 'Provisional figures, 2025' : 'Published figures')
             : source === 'static_geojson'
                 ? 'Static fallback active'
                 : source === 'failed'
@@ -477,6 +477,10 @@ function updateLayerQualitySummary() {
         : isEv ? 'Datacompleetheid 0-2/3'
             : isConsumption ? 'Datacompleetheid 1-2/3'
             : isPvCapacity ? 'Datacompleetheid 1-2/3' : 'Datacompleetheid 2/3';
+    // Nobody assessed the published neighbourhood files.
+    const isAssessed = currentMetric !== 'heating_method';
+    if (!isAssessed) label.textContent = 'Datacompleetheid niet beoordeeld';
+    meter.style.display = isAssessed ? '' : 'none';
     meter.title = (isPvCapacity || isGrid || isWind || isHeat || isEv || isConsumption)
         ? 'Feature-level confidence varies across this layer'
         : 'Layer-level confidence';
@@ -700,7 +704,7 @@ function updateHeatingMethodSidePanel(prop) {
     openFeaturePanel().innerHTML = `
         <div class="pc6-header">${escapeHtml(prop.buurt_name)}</div>
         <div class="feature-identifier">${escapeHtml(prop.buurt_code)}</div>
-        <div class="column-header">Homes by main heating (2025)</div>
+        <div class="column-header">Homes by main heating (2025, provisional)</div>
         ${rows.map(({ id, label, color }) => `
         <div class="data-group">
             <div class="data-label"><i class="method-swatch" style="background:${color}"></i>${escapeHtml(label)}</div>
@@ -710,7 +714,8 @@ function updateHeatingMethodSidePanel(prop) {
             <strong>METHODOLOGY</strong><br>
             CBS derives the heating from energy deliveries, energy labels, subsidies and heat deliveries, so it is an
             estimate. Shares are rounded. CBS does not publish neighbourhoods with fewer than 100 homes or less than
-            3% district heating.<br>
+            3% district heating. The figures of 2025 are provisional. "Mainly electric" and "District heating" include
+            homes that still use some gas, for example with a hybrid heat pump or for cooking.<br>
             Source: <a href="https://www.cbs.nl/nl-nl/maatwerk/2026/30/hoofdverwarmingsinstallaties-woningen-2025"
             target="_blank" rel="noopener">CBS, main heating installations of homes, 2025</a>,
             adapted (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>).
@@ -1076,7 +1081,7 @@ function updateLegend() {
     legend.onAdd = function () {
         const div = L.DomUtil.create('div', 'info legend');
         if (currentMetric === 'heating_method') {
-            div.innerHTML = '<div class="legend-title">MAIN HEATING OF MOST HOMES</div>'
+            div.innerHTML = '<div class="legend-title">LARGEST GROUP OF HOMES BY HEATING</div>'
                 + [...HeatingMethod.METHODS, { label: 'Not available', color: HeatingMethod.NO_DATA_COLOR }]
                     .map(({ label, color }) => `<i style="background:${color}"></i> ${label}<br>`).join('');
             return div;
