@@ -134,8 +134,8 @@ function electrificationChartChoices(result) {
     const choices = [{ value: 'heat', label: 'Heating per day (selected postcodes)' }];
     result.supply_areas.forEach((area, index) => {
         if (!area.series) return;
-        choices.push({ value: `daily:${index}`, label: `${area.supply_area_id}: highest load per day` });
-        choices.push({ value: `week:${index}`, label: `${area.supply_area_id}: peak week` });
+        choices.push({ value: `daily:${index}`, label: `${area.supply_area_id}: highest modelled load per day` });
+        choices.push({ value: `week:${index}`, label: `${area.supply_area_id}: modelled load, peak week` });
     });
     return choices;
 }
@@ -164,11 +164,11 @@ function electrificationChartData(result, choice) {
             .map((values) => ElectrificationScenario.dailyPoints(daily.start_date, values))
         : [week.before_mw, week.after_mw]
             .map((values) => ElectrificationScenario.quarterPoints(week.start, values));
-    const datasets = [line('Before', before, '#2980b9'), line('After', after, '#c0392b')];
+    const datasets = [line('Before (modelled)', before, '#2980b9'), line('After (modelled)', after, '#c0392b')];
     if (area.limit) {
         const ends = [before[0].x, before[before.length - 1].x];
         datasets.push(line(
-            'Limit', ends.map((x) => ({ x, y: area.limit.value })), '#1e272e', { borderDash: [5, 4] }
+            'Limit at power factor 1', ends.map((x) => ({ x, y: area.limit.value })), '#1e272e', { borderDash: [5, 4] }
         ));
     }
     return { unit: 'MW', timeUnit: kind === 'daily' ? 'month' : 'day', datasets };
@@ -208,12 +208,16 @@ function renderElectrificationResult(result) {
     electrificationResult = result;
     const synthetic = result.provenance.synthetic ? 'INVENTED TEST DATA. ' : '';
     const station = result.view === 'added_load' ? ''
-        : ' Station load is modelled, not measured; an area can be above its limit before any change.';
+        : ' Station load is modelled by the Illuminator project from its consumption, solar and wind models,'
+            + ' not measured, and includes grid losses. An area can be above its limit before any change.';
+    const limitSources = [...new Set(result.supply_areas.filter((area) => area.limit)
+        .map((area) => area.limit.source))];
+    const limits = limitSources.length ? ` Limits: ${escapeHtml(limitSources.join(', '))}.` : '';
     electrificationElement('results').innerHTML = `
         ${electrificationHeatMarkup(result)}
         ${result.supply_areas.map((area) => electrificationAreaMarkup(area)).join('')}
         <p class="electrification-note">${synthetic}Model year ${escapeHtml(result.provenance.load_year)}.
-            Added load is before grid losses.${station}</p>`;
+            Added load is before grid losses.${station}${limits}</p>`;
     electrificationElement('chart-select').innerHTML = electrificationChartChoices(result)
         .map(({ value, label }) => `<option value="${value}">${escapeHtml(label)}</option>`).join('');
     const firstSeries = result.supply_areas.findIndex((area) => area.series);

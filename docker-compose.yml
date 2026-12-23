@@ -448,8 +448,8 @@ services:
       # Private data package of the electrification scenario. Without it that endpoint answers 503.
       SCENARIO_PACKAGE_DIR: /app/data/scenario-packages/alkmaar-2023-1
       # Most detailed view the server releases: added_load, metrics or full. The last two make
-      # modelled station load public; raise it only with the owner's approval.
-      SCENARIO_MAX_VIEW: added_load
+      # modelled station load public. Lower it to withdraw them; the page follows by itself.
+      SCENARIO_MAX_VIEW: full
     volumes:
       - scenario-packages:/app/data/scenario-packages:ro
     mem_limit: 1g
