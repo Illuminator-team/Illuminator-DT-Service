@@ -6,7 +6,7 @@
     <title>Alkmaar Urban Energy Analytics</title>
     
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="style.css?v=ef3c94fb" />
+    <link rel="stylesheet" href="style.css?v=b7941f58" />
 </head>
 <body>
 
@@ -32,6 +32,10 @@
         <div class="radio-item">
             <input type="radio" autocomplete="off" name="layer" value="heating_method" id="r-heating-method">
             <label for="r-heating-method">Current heating of homes</label>
+        </div>
+        <div class="radio-item">
+            <input type="radio" autocomplete="off" name="layer" value="energy_profiles" id="r-energy-profiles">
+            <label for="r-energy-profiles">Energy profiles per neighbourhood</label>
         </div>
         <div class="radio-item">
             <input type="radio" autocomplete="off" name="layer" value="consumption_areas" id="r-consumption-areas">
@@ -262,13 +266,15 @@
 </dialog>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="regions.js?v=35e7ead2"></script>
+    <script src="regions.js?v=0af23482"></script>
     <script src="map-data.js?v=967604f8"></script>
     <script src="heat-visualization.js?v=45ca9565"></script>
     <script src="heating-method.js?v=4d8d8662"></script>
+    <script src="energy-profiles.js?v=35f806a3"></script>
+    <script src="energy-profiles-panel.js?v=7f0e3c66"></script>
     <script src="electrification-scenario.js?v=0cf7ac9a"></script>
     <script src="electrification-panel.js?v=ca7840e3"></script>
-    <script src="script.js?v=22bdb281"></script>
+    <script src="script.js?v=d26eb3a1"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
 </body>

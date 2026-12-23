@@ -45,8 +45,29 @@ woningen, 2025" (CC BY 4.0) and the CBS neighbourhood borders of 2025:
 python make_heating_map.py cbs.xlsx GM0503 delft_heating.geojson 4.30 51.95 4.42 52.04
 python make_heating_map.py cbs.xlsx GM0361 alkmaar_heating.geojson 4.65 52.50 4.95 52.72
 ```
+
 ## Average use per connection in Alkmaar
 
 `set_alkmaar_values.py` puts the gas and electricity averages in `data/alkmaar_energy_map.geojson`. The first map
 counted addresses without gas as zero use. Now the gas value is the average per gas connection, equal to the value
 of the scenario for every postcode. 0 means no gas connection (181 postcodes); empty means not published.
+
+## Energy profiles per neighbourhood
+
+`make_profiles.py` makes `data/profiles/<region>/` from the open data product "Energiegebiedsprofielen" of the
+Dutch grid operators (published November 2026), found on the data portal of Partners in Energie. It needs
+`pyarrow` and `numpy`; the two source files are 4.9 GB and 0.9 GB.
+
+```sh
+python make_profiles.py electricity.parquet gas.parquet Delft delft_heating.geojson profiles/delft
+python make_profiles.py electricity.parquet gas.parquet Alkmaar alkmaar_heating.geojson profiles/alkmaar
+```
+
+- The terms of the portal allow copying and distribution with the credit that the page shows: "gezamenlijke
+  netbeheerders", the year, and that they keep their database right. A link to the portal needs written
+  permission, so the page has none.
+- Large connections are measured. Small connections are calculated from their standard yearly use.
+- Electricity runs from November 2025 to October 2026 and gas from October 2025 to September 2026. The source
+  labels the times as UTC, but they jump at the clock changes: they are Dutch local time.
+- Empty values are not published. Four neighbourhoods in Delft together have 280 hours with gas below zero;
+  they are kept.

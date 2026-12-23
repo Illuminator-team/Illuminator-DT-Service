@@ -12,7 +12,7 @@
             feedInNote: 'The source calls the electricity fed into the grid "production" and does not explain the figure,'
                 + ' so it is less certain.',
             path: '/dashboard/', center: [52.632, 4.753], example: '1811AB, 1811AC',
-            heating: 'data/alkmaar_heating.geojson'
+            heating: 'data/alkmaar_heating.geojson', profiles: 'data/profiles/alkmaar/'
         }),
         delft: Object.freeze({
             id: 'delft',
@@ -21,8 +21,9 @@
             center: [51.99, 4.357],
             example: '2624AA, 2625AB',
             // The map layers and the scenario data that exist for this region.
-            layers: Object.freeze(['gas', 'elec', 'heating_method']),
+            layers: Object.freeze(['gas', 'elec', 'heating_method', 'energy_profiles']),
             heating: 'data/delft_heating.geojson',
+            profiles: 'data/profiles/delft/',
             scenarioRegion: 'delft',
             pc6Year: 2024,
             energyYear: '1 January 2026',
