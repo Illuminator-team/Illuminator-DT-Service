@@ -1,5 +1,8 @@
 // Initialize Map
-const map = L.map('map', { zoomControl: false }).setView([52.632, 4.753], 13);
+// An older cached page has no regions.js; it shows the first region.
+const region = typeof Regions === 'undefined'
+    ? { id: 'alkmaar', center: [52.632, 4.753] } : Regions.current(window.location.pathname);
+const map = L.map('map', { zoomControl: false }).setView(region.center, 13);
 
 L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
@@ -677,7 +680,7 @@ function createHeatMapLayer(layerId, featureCollection) {
 
 async function loadMap() {
     try {
-        const result = await Pc6MapData.loadPc6FeatureCollection(fetch);
+        const result = await Pc6MapData.loadPc6FeatureCollection(fetch, region.pc6);
         const data = result.data;
         updateLayerStatus('pc6', result.source, result.fallbackReason);
         if (result.fallbackReason) {
@@ -718,6 +721,11 @@ async function loadMap() {
     } catch (e) {
         console.error('PC6 data load failed:', e);
         updateLayerStatus('pc6', 'failed', e.message);
+    }
+    // The layers below exist for the first region only.
+    if (region.layers) {
+        setActiveMapLayer();
+        return;
     }
 
     try {
@@ -1635,6 +1643,22 @@ document.getElementById('search-input').addEventListener('input', (event) => {
 if (window.matchMedia('(max-width: 760px)').matches) {
     document.getElementById('controls').removeAttribute('open');
 }
+function initializeRegion() {
+    const choice = document.getElementById('region-select');
+    if (!choice || typeof Regions === 'undefined') return;
+    choice.innerHTML = Object.values(Regions.REGIONS)
+        .map(({ id, title }) => `<option value="${id}">${title}</option>`).join('');
+    // A browser can restore an earlier choice after going back, so set it then too.
+    const showCurrent = () => { choice.value = region.id; };
+    window.addEventListener('pageshow', showCurrent);
+    showCurrent();
+    choice.addEventListener('change', () => { window.location.assign(Regions.REGIONS[choice.value].path); });
+    document.title = `${region.title} Urban Energy Analytics`;
+    document.querySelectorAll('input[name="layer"]').forEach((radio) => {
+        radio.parentElement.hidden = !Regions.hasLayer(region, radio.value);
+    });
+}
+initializeRegion();
 if (hasElectrificationPanel) {
     initializeElectrificationPanel(() => pc6Layer?.setStyle(style));
 }

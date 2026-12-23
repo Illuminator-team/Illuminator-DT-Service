@@ -52,7 +52,7 @@ jobs:
           node --check policy-tool-frontend/script.js
           node --check policy-tool-frontend/electrification-scenario.js
           node --check policy-tool-frontend/electrification-panel.js
-          node --test tests/map-data.test.js tests/electrification-scenario.test.js
+          node --test tests/map-data.test.js tests/electrification-scenario.test.js tests/regions.test.js
 
       - name: Authenticate to private model packages
         env:

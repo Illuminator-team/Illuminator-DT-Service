@@ -70,6 +70,7 @@ def bbox_env(name: str, default: list[float]) -> list[float]:
 MANIFEST_PATH = Path(os.getenv("PUBLISHER_MANIFEST_PATH", "/app/layer-manifest.json"))
 MANIFEST = load_manifest(MANIFEST_PATH)
 PC6_CONFIG = get_layer_config(MANIFEST, "layer:policy-tool:pc6-energy")
+DELFT_PC6_CONFIG = get_layer_config(MANIFEST, "layer:delft:pc6-energy")
 PV_CONFIG = get_layer_config(MANIFEST, "layer:pv-map:capacity")
 GRID_LINES_CONFIG = get_layer_config(MANIFEST, "layer:grid-model:lines")
 GRID_TRANSFORMERS_CONFIG = get_layer_config(
@@ -98,7 +99,13 @@ EV_CONFIG = get_layer_config(MANIFEST, "layer:ev-map:public-chargers")
 CONSUMPTION_CONFIG = get_layer_config(
     MANIFEST, "layer:consumption-map:electricity-areas"
 )
-PC6_SOURCE_PATH = Path(os.getenv("PC6_SOURCE_PATH", PC6_CONFIG["source"]["path"]))
+PC6_SOURCES = (
+    (Path(os.getenv("PC6_SOURCE_PATH", PC6_CONFIG["source"]["path"])), PC6_CONFIG),
+    (
+        Path(os.getenv("DELFT_PC6_SOURCE_PATH", DELFT_PC6_CONFIG["source"]["path"])),
+        DELFT_PC6_CONFIG,
+    ),
+)
 PV_API_URL = os.getenv("PV_API_URL", PV_CONFIG["source"]["base_url"]).rstrip("/")
 PV_EXPECTED_RELEASE_COMMIT = os.getenv(
     "PV_EXPECTED_RELEASE_COMMIT", PV_CONFIG["source"]["release_commit"]
@@ -196,8 +203,6 @@ GEOSERVER_DB_PASSWORD = required_env("GEOSERVER_DB_PASSWORD")
 if GEOSERVER_DB_USER == DB_CONN["user"]:
     raise SystemExit("GEOSERVER_DB_USER must be a separate read-only role, not the publisher's user")
 
-PC6_TABLE = PC6_CONFIG["table"]
-PC6_LAYER = PC6_CONFIG["geoserver_layer"]
 PV_TABLE = PV_CONFIG["table"]
 PV_LAYER = PV_CONFIG["geoserver_layer"]
 GRID_TABLES = {
@@ -447,11 +452,11 @@ def ensure_feature_type(layer_name: str, title: str, srs: str) -> None:
     LOGGER.info("Published GeoServer layer %s:%s", WORKSPACE, layer_name)
 
 
-def create_pc6_table(cursor: Any) -> None:
+def create_pc6_table(cursor: Any, table: str) -> None:
     cursor.execute("CREATE EXTENSION IF NOT EXISTS postgis")
     cursor.execute(
         f"""
-        CREATE TABLE IF NOT EXISTS public.{PC6_TABLE} (
+        CREATE TABLE IF NOT EXISTS public.{table} (
             postcode6 VARCHAR(6) PRIMARY KEY,
             uri TEXT UNIQUE NOT NULL,
             p6_gasm3_2023 DOUBLE PRECISION NOT NULL,
@@ -470,8 +475,8 @@ def create_pc6_table(cursor: Any) -> None:
     )
     cursor.execute(
         f"""
-        CREATE INDEX IF NOT EXISTS idx_{PC6_TABLE}_geom
-        ON public.{PC6_TABLE} USING GIST (geom)
+        CREATE INDEX IF NOT EXISTS idx_{table}_geom
+        ON public.{table} USING GIST (geom)
         """
     )
 
@@ -493,15 +498,15 @@ def record_values(record: Pc6Record, published_at: datetime) -> tuple[Any, ...]:
     )
 
 
-def sync_pc6_records(records: list[Pc6Record]) -> dict[str, int]:
+def sync_pc6_records(records: list[Pc6Record], table: str) -> dict[str, int]:
     published_at = datetime.now(timezone.utc)
     with psycopg2.connect(**DB_CONN) as connection:
         with connection.cursor() as cursor:
-            create_pc6_table(cursor)
+            create_pc6_table(cursor, table)
             cursor.execute(
                 f"""
                 CREATE TEMP TABLE pc6_stage
-                (LIKE public.{PC6_TABLE} INCLUDING DEFAULTS)
+                (LIKE public.{table} INCLUDING DEFAULTS)
                 ON COMMIT DROP
                 """
             )
@@ -521,7 +526,7 @@ def sync_pc6_records(records: list[Pc6Record]) -> dict[str, int]:
             )
             cursor.execute(
                 f"""
-                INSERT INTO public.{PC6_TABLE} AS current (
+                INSERT INTO public.{table} AS current (
                     postcode6, uri, p6_gasm3_2023, p6_kwh_2023,
                     p6_kwh_productie_2023, datacompleetheid,
                     datacompleetheid_label, datacompleetheid_method,
@@ -553,7 +558,7 @@ def sync_pc6_records(records: list[Pc6Record]) -> dict[str, int]:
             changed = cursor.rowcount
             cursor.execute(
                 f"""
-                DELETE FROM public.{PC6_TABLE} AS current
+                DELETE FROM public.{table} AS current
                 WHERE NOT EXISTS (
                     SELECT 1 FROM pc6_stage
                     WHERE pc6_stage.postcode6 = current.postcode6
@@ -562,7 +567,7 @@ def sync_pc6_records(records: list[Pc6Record]) -> dict[str, int]:
             )
             deleted = cursor.rowcount
             cursor.execute(
-                f"SELECT COUNT(*), COUNT(DISTINCT postcode6) FROM public.{PC6_TABLE}"
+                f"SELECT COUNT(*), COUNT(DISTINCT postcode6) FROM public.{table}"
             )
             total, unique_ids = cursor.fetchone()
 
@@ -575,15 +580,23 @@ def sync_pc6_records(records: list[Pc6Record]) -> dict[str, int]:
 
 
 def publish_pc6() -> None:
-    records = load_pc6_records(PC6_SOURCE_PATH, PC6_CONFIG)
-    stats = sync_pc6_records(records)
-    ensure_feature_type(PC6_LAYER, PC6_CONFIG["title"], PC6_CONFIG["source"]["crs"])
-    LOGGER.info(
-        "PC6 layer synchronized: total=%s changed=%s deleted=%s",
-        stats["total"],
-        stats["changed"],
-        stats["deleted"],
-    )
+    for source_path, config in PC6_SOURCES:
+        records = load_pc6_records(source_path, config)
+        stats = sync_pc6_records(records, config["table"])
+        ensure_feature_type(
+            config["geoserver_layer"], config["title"], config["source"]["crs"]
+        )
+        LOGGER.info(
+            "PC6 layer %s synchronized: total=%s changed=%s deleted=%s",
+            config["geoserver_layer"],
+            stats["total"],
+            stats["changed"],
+            stats["deleted"],
+        )
+
+
+def pc6_signatures() -> list[tuple[int, int]]:
+    return [source_signature(path) for path, _ in PC6_SOURCES]
 
 
 def create_pv_table(cursor: Any) -> None:
@@ -1017,7 +1030,7 @@ def run() -> None:
     if os.getenv("PUBLISH_MODELS"):
         LOGGER.info("Startup publication complete; monitoring all models for changes")
 
-    last_pc6_signature = source_signature(PC6_SOURCE_PATH)
+    last_pc6_signature = pc6_signatures()
     last_pv_signature = get_pv_readiness_signature(PV_API_URL)
     # None after a failed startup publication, so the monitor retries next tick.
     last_grid_signature = (
@@ -1035,7 +1048,7 @@ def run() -> None:
     )
     while True:
         time.sleep(PUBLISH_INTERVAL_SECONDS)
-        current_signature = source_signature(PC6_SOURCE_PATH)
+        current_signature = pc6_signatures()
         if current_signature != last_pc6_signature:
             publish_pc6()
             last_pc6_signature = current_signature

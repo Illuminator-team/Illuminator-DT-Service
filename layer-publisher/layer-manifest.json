@@ -70,6 +70,72 @@
       ]
     },
     {
+      "id": "https://reformers01.ewi.tudelft.nl/id/layer/delft/pc6-energy",
+      "local_id": "layer:delft:pc6-energy",
+      "title": "Delft PC6 Energy",
+      "description": "Average annual gas use, electricity use and electricity feed-in per connection by PC6, for the supply areas Delft 3, Delft 6 and Delft 7.",
+      "model": "delft-energy",
+      "group": "consumption",
+      "model_id": "delft-open-energy",
+      "model_version": "delft-2023-1",
+      "metadata_contract_version": "1.0",
+      "table": "delft_pc6_energy",
+      "geoserver_layer": "delft_pc6_energy",
+      "source": {
+        "type": "geojson",
+        "path": "/data/delft_energy_map.geojson",
+        "crs": "EPSG:4326",
+        "metadata_url": null,
+        "reference_year": 2023
+      },
+      "feature_id_property": "postcode6",
+      "feature_uri_template": "https://reformers01.ewi.tudelft.nl/id/geo-object/pc6/{postcode6}",
+      "geometry_type": "MultiPolygon",
+      "selectable_feature_type": "pc6",
+      "spatial_resolution": "pc6",
+      "temporal_resolution": "annual",
+      "attributes": [
+        {
+          "name": "postcode6",
+          "type": "string"
+        },
+        {
+          "name": "p6_gasm3_2023",
+          "type": "number",
+          "unit": "m3/year"
+        },
+        {
+          "name": "p6_kwh_2023",
+          "type": "number",
+          "unit": "kWh/year"
+        },
+        {
+          "name": "p6_kwh_productie_2023",
+          "type": "number",
+          "unit": "kWh/year"
+        }
+      ],
+      "data_quality": {
+        "datacompleetheid": 2,
+        "datacompleetheid_label": "redelijke betrouwbaarheid",
+        "datacompleetheid_method": "delft-pc6-layer-qualitative-v1",
+        "evidence_summary": "Published network operator averages for small connections (2023) from the VNG DEGO map, by postcode or postcode range, on CBS PC6 areas of 2023. Large consumers, block heating and district heating are not included."
+      },
+      "services": {
+        "wfs": "/geoserver/rdp/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=delft_pc6_energy&outputFormat=application%2Fjson&srsName=EPSG%3A4326",
+        "wms": "/geoserver/rdp/wms",
+        "qualified_layer": "rdp:delft_pc6_energy"
+      },
+      "style": {
+        "style_status": "default_geoserver",
+        "default_visible": true
+      },
+      "actions": [
+        "inspect_feature",
+        "calculate_profile"
+      ]
+    },
+    {
       "id": "https://reformers01.ewi.tudelft.nl/id/layer/pv-map/capacity",
       "local_id": "layer:pv-map:capacity",
       "title": "PV Capacity",

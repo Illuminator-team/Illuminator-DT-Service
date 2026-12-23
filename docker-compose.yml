@@ -8,7 +8,7 @@ x-grid-crosswalk-image: &grid-crosswalk-image
   image: ghcr.io/jortgroen/liander-grid-crosswalk@sha256:f17e0a27f665a8885aa1f527359c22889ce5d2e3ead14dc4eb5d0e582154774e
 
 x-congestion-image: &congestion-image
-  image: ghcr.io/jortgroen/congestion-backend@sha256:3277b0f70731cd4dd8af5111a723dfe2d932084c3915de97cccc5381c6e304d2
+  image: ghcr.io/jortgroen/congestion-backend@sha256:13ba7acf7028a27baa048e55860425b358a8723693314319976d911d0909737a
 
 x-wind-image: &wind-image
   image: ghcr.io/jortgroen/wind-turbine-map-api@sha256:66f97333bea9ab3cce5d6704abee4a408086cf75ed55f05e86382decadc51419
@@ -41,7 +41,18 @@ services:
         - "traefik.http.routers.dashboard.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/dashboard`)"
         - "traefik.http.routers.dashboard.entrypoints=web,websecure"
         - "traefik.http.routers.dashboard.tls=true"
+        - "traefik.http.routers.dashboard.service=dashboard"
         - "traefik.http.services.dashboard.loadbalancer.server.port=80"
+        # /Delft opens the same page with Delft chosen (see regions.js).
+        - "traefik.http.routers.dashboard-delft.rule=Host(`reformers01.ewi.tudelft.nl`) && PathRegexp(`(?i)^/delft(/|$$)`)"
+        - "traefik.http.routers.dashboard-delft.entrypoints=web,websecure"
+        - "traefik.http.routers.dashboard-delft.tls=true"
+        - "traefik.http.routers.dashboard-delft.service=dashboard"
+        - "traefik.http.routers.dashboard-delft.middlewares=delft-slash,delft-path"
+        - "traefik.http.middlewares.delft-slash.redirectregex.regex=^(https?://[^/]+)/(?i:delft)$$"
+        - "traefik.http.middlewares.delft-slash.redirectregex.replacement=$${1}/Delft/"
+        - "traefik.http.middlewares.delft-path.replacepathregex.regex=(?i)^/delft/(.*)"
+        - "traefik.http.middlewares.delft-path.replacepathregex.replacement=/dashboard/$${1}"
       restart: always
 
   policy-tool-backend:
@@ -444,6 +455,8 @@ services:
       PV_EXPECTED_MODEL_VERSION: 0.3.0
       # Private data package of the electrification scenario. Without it that endpoint answers 503.
       SCENARIO_PACKAGE_DIR: /app/data/scenario-packages/alkmaar-2023-1
+      # Other regions of the dashboard. A missing package disables only its own region.
+      SCENARIO_REGION_PACKAGES: delft=/app/data/scenario-packages/delft-2023-1
       # Most detailed view the server releases: added_load, metrics or full. The last two make
       # modelled station load public. Lower it to withdraw them; the page follows by itself.
       SCENARIO_MAX_VIEW: full
@@ -959,6 +972,7 @@ services:
       GEOSERVER_DB_PASSWORD: ${GEOSERVER_DB_READER_PASSWORD:?set GEOSERVER_DB_READER_PASSWORD in .env}
       PUBLISHER_MANIFEST_PATH: /app/layer-manifest.json
       PC6_SOURCE_PATH: /data/alkmaar_energy_map.geojson
+      DELFT_PC6_SOURCE_PATH: /data/delft_energy_map.geojson
       PV_API_URL: http://pv-api:8000
       PV_EXPECTED_RELEASE_COMMIT: 0d40dbfa6d30b96b01f1d4e633c13b42c654c1d0
       PV_EXPECTED_CONTAINER_IMAGE: ghcr.io/jortgroen/pv-map-api@sha256:d35b73fc88dcdb959f8084ede6348e148039ab530282ac1e779a58f6129cf428
@@ -1014,6 +1028,7 @@ services:
       - default
     volumes:
       - ./policy-tool-frontend/data/alkmaar_energy_map.geojson:/data/alkmaar_energy_map.geojson:ro
+      - ./policy-tool-frontend/data/delft_energy_map.geojson:/data/delft_energy_map.geojson:ro
     restart: unless-stopped
 
 

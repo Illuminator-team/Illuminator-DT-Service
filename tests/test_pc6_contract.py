@@ -68,6 +68,19 @@ class Pc6ContractTest(unittest.TestCase):
         self.assertTrue(all(len(value) == 64 for value in hashes))
         self.assertEqual(len(hashes), len(set(hashes)))
 
+    def test_delft_has_its_own_table_and_source(self):
+        layer = get_layer_config(self.manifest, "layer:delft:pc6-energy")
+        records = load_pc6_records(
+            ROOT / "policy-tool-frontend" / "data" / "delft_energy_map.geojson", layer
+        )
+        self.assertEqual(layer["table"], "delft_pc6_energy")
+        self.assertEqual(layer["geoserver_layer"], "delft_pc6_energy")
+        self.assertEqual(len(records), 1180)
+        self.assertFalse(
+            {record.postcode6 for record in records}
+            & {record.postcode6 for record in self.records}
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

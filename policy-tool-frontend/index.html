@@ -6,12 +6,13 @@
     <title>Alkmaar Urban Energy Analytics</title>
     
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="style.css?v=47948509" />
+    <link rel="stylesheet" href="style.css?v=0e34f442" />
 </head>
 <body>
 
 <div id="search-box" class="floating-ui">
     <div class="search-flex">
+        <select id="region-select" aria-label="Region" autocomplete="off"><option>Alkmaar</option></select>
         <input type="text" id="search-input" placeholder="Find a postcode" aria-label="Find a postcode">
         <button id="search-btn">Search</button>
     </div>
@@ -181,6 +182,7 @@
             </div>
             <p id="electrification-empty" class="hint">Click postcodes on the map, or type them below.</p>
             <p class="hint hint-layer">Choose the gas or electricity layer to pick postcodes on the map.</p>
+            <div id="electrification-groups" class="groups" role="group" aria-label="Add a whole area" hidden></div>
             <div id="electrification-chips" class="chips"></div>
             <form id="electrification-form" class="add-form">
                 <input type="text" id="electrification-input" placeholder="1811AB, 1811AC" aria-label="Postcodes to add" autocomplete="off">
@@ -243,11 +245,12 @@
 </dialog>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="map-data.js?v=dd1b5d0d"></script>
+    <script src="regions.js?v=1580587c"></script>
+    <script src="map-data.js?v=a87477dc"></script>
     <script src="heat-visualization.js?v=45ca9565"></script>
-    <script src="electrification-scenario.js?v=a9c96205"></script>
-    <script src="electrification-panel.js?v=2ddb66b5"></script>
-    <script src="script.js?v=d34fd08e"></script>
+    <script src="electrification-scenario.js?v=768143e7"></script>
+    <script src="electrification-panel.js?v=e5bc9a2e"></script>
+    <script src="script.js?v=5bda64e6"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
 </body>

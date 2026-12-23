@@ -58,6 +58,29 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 }
 #search-box { top: 16px; padding: 8px; }
 .search-flex { display: flex; gap: 6px; }
+#region-select {
+    padding: 0 6px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    font: inherit;
+    font-weight: 600;
+}
+#search-box .search-flex input { min-width: 0; }
+.radio-item[hidden] { display: none; }
+.groups { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.groups[hidden] { display: none; }
+.group-btn {
+    padding: 4px 10px;
+    border: 1px dashed var(--accent);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--accent);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+.group-btn:hover { background: var(--accent-soft); }
 #search-btn {
     padding: 0 14px;
     border: 0;

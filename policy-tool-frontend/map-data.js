@@ -66,12 +66,15 @@
         return data;
     }
 
-    async function loadPc6FeatureCollection(fetchImpl) {
+    // Another region has its own PC6 layer and fallback file.
+    async function loadPc6FeatureCollection(fetchImpl, region = null) {
+        const url = region ? WFS_URL.replace('policy_tool_pc6_energy', region.typeName) : WFS_URL;
+        const fallbackUrl = region ? region.fallback : FALLBACK_URL;
         try {
-            const data = await fetchCollection(fetchImpl, WFS_URL, 'GeoServer WFS');
+            const data = await fetchCollection(fetchImpl, url, 'GeoServer WFS');
             return { data, source: 'geoserver_wfs', fallbackReason: null };
         } catch (wfsError) {
-            const fallback = await fetchCollection(fetchImpl, FALLBACK_URL, 'Static GeoJSON fallback');
+            const fallback = await fetchCollection(fetchImpl, fallbackUrl, 'Static GeoJSON fallback');
             return {
                 data: addFallbackQuality(fallback),
                 source: 'static_geojson',
