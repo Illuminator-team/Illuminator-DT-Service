@@ -279,7 +279,7 @@ function electrificationCongestionMarkup(area, chosenWinter) {
     return `
         <div class="station-hours"><span>Hours above capacity per year, modelled</span>
             <strong>${ElectrificationScenario.roundedHours(main.before.hours)} → ${ElectrificationScenario.roundedHours(main.after.hours)}</strong></div>
-        <p class="electrification-note">${cold ? 'These hours count only with the cold spell in early February, as in 2012. On other dates they can be higher. ' : ''}${main.before.hours > 0 ? 'This station is above its capacity in the model before any change. ' : ''}A
+        <p class="electrification-note">${cold ? 'Only with the cold spell in early February; see the note above. ' : ''}${main.before.hours > 0 ? 'This station is above its capacity in the model before any change. ' : ''}A
             small difference in the modelled load can change these hours a lot.</p>
         <details class="more"><summary>All congestion figures</summary>${tables}</details>`;
 }
@@ -301,10 +301,13 @@ function electrificationWintersMarkup(area, chosen) {
         ? row('Hours above capacity', (winter) => ElectrificationScenario.roundedHours(winter.after[0].hours)) : ''}
             </tbody>
         </table>
-        ${winters.some((winter) => winter.busiest_days) ? `<p class="electrification-note">In 2012 the cold spell was in early
-            February. ${winters.every((winter) => winter.max_after_mw != null) ? `A range runs from those dates to a cold spell on
-            the busiest days of this station, which is an upper estimate for this station load.`
-        : 'The status above also covers a cold spell on the busiest days of this station.'}</p>` : ''}`;
+        ${winters.some((winter) => winter.busiest_days) ? `<p class="electrification-note">The hours for 2012 count only with
+            the cold spell in early February, as in that year; on other dates they can be higher.
+            ${winters.every((winter) => winter.max_after_mw != null) ? `A range runs from those dates to a cold spell on the
+            busiest days of this station, which is an upper estimate for this station load.` : ''}
+            ${winters.find((winter) => winter.winter_id === chosen)?.busiest_days
+        ? 'The status above also covers a cold spell on the busiest days.'
+        : 'The status above is for the mild winter. Choose the cold winter to include a cold spell.'}</p>` : ''}`;
 }
 
 function electrificationAreaMarkup(area, chosenWinter = null) {

@@ -284,6 +284,14 @@ test('the station status covers a cold spell on the busiest days, also without t
     assert.equal(scenario.limitState(area([0, 0], [0, 0.5]), 'cold'), 'depends');
     assert.equal(scenario.limitState(area([0, 0], [0, 0]), 'cold'), 'within');
     assert.equal(scenario.limitState(area([0, 0], [0.1, 0.5]), 'mild'), 'within');
+    // Already above in the mild winter: then it is not only a matter of a cold winter.
+    const withMild = (...hours) => {
+        const item = area([0, 0], [0.1, 0.5]);
+        item.winters[0].after = hours.map((value) => ({ hours: value }));
+        return item;
+    };
+    assert.equal(scenario.limitState(withMild(0.5, 8), 'cold'), 'above');
+    assert.equal(scenario.limitState(withMild(0, 8), 'cold'), 'can');
 });
 
 test('a range is shown only when the date of the cold spell changes the rounded load', () => {
@@ -292,4 +300,22 @@ test('a range is shown only when the date of the cold spell changes the rounded 
     assert.equal(text(31.94, 33.41), '31,9 to 33,4');
     assert.equal(text(31.94, 31.93), '31,9');
     assert.equal(text(31.94, null), '31,9');
+});
+
+test('the note under the table explains the hours and names the winter of the status', () => {
+    const { evaluate } = panelContext();
+    const area = (load) => ({ winters: [
+        { ...WINTERS[0], added_peak_kw: 100, max_after_mw: load ? 10 : null, after: [{ hours: 0.5 }] },
+        { ...WINTERS[1], added_peak_kw: 230, max_after_mw: load ? 9 : null, after: [{ hours: 0 }],
+            busiest_days: { max_overload_mw: [1], max_after_mw: load ? 12 : null } }
+    ] });
+    for (const load of [true, false]) {
+        for (const chosen of ['cold', 'mild']) {
+            const note = evaluate(`electrificationWintersMarkup(${JSON.stringify(area(load))}, '${chosen}')`).replace(/\s+/g, ' ');
+            assert.match(note, /The hours for 2012 count only with the cold spell in early February.*can be higher/);
+            assert.equal(/A range runs from/.test(note), load);
+            assert.equal(/status above also covers a cold spell/.test(note), chosen === 'cold');
+            assert.equal(/status above is for the mild winter/.test(note), chosen === 'mild');
+        }
+    }
 });
