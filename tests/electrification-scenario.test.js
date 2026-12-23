@@ -344,5 +344,7 @@ test('the wind note names only the stations whose load is shown', () => {
         .map(([id, series]) => ({ supply_area_id: id, series, congestion: null })) })})`);
     assert.match(note(['OS OUDORP 10-2i', {}], ['OS ALKMAAR 10-1i', {}]), /^ OS OUDORP 10-2i: the hours above capacity can be somewhat too low/);
     assert.equal(note(['OS OUDORP 10-2i', null]), '');
+    // Its turbines have ordinary rotors: the wind part is not too high there.
+    assert.equal(note(['OS OTERLEEK 10-4i', {}]), '');
     assert.equal(note(['OS OUDORP 10-1i', {}], ['OS ALKMAAR 10-1i', {}]), '');
 });
