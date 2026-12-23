@@ -135,6 +135,7 @@ function electrificationHeatMarkup(result) {
     const heat = result.heat;
     const saved = heat.gas_use_m3_before - heat.gas_use_m3_after;
     const excluded = ElectrificationScenario.excludedSummary(result.excluded);
+    const noGas = ElectrificationScenario.noGasSummary(result.flagged, result.postcodes_selected);
     return `
         <div class="tiles">
             <div class="tile"><span>Gas saved</span>
@@ -142,6 +143,7 @@ function electrificationHeatMarkup(result) {
             <div class="tile"><span>Added electricity</span>
                 <strong>${electrificationNumber(heat.added_electricity_kwh / 1000)}</strong><small>MWh per year</small></div>
         </div>
+        ${noGas ? `<p class="electrification-warning">${escapeHtml(noGas)} ${escapeHtml(electrificationRegion.noGasNote || '')}</p>` : ''}
         <details class="more"><summary>Before and after</summary>
             <table class="electrification-table">
                 <thead><tr><th>Per year</th><th>Before</th><th>After</th></tr></thead>
@@ -220,6 +222,8 @@ function electrificationAreaMarkup(area) {
                 <div><span>Added peak</span><strong>${electrificationNumber(area.added_peak_kw)} kW</strong>${share}</div>
                 <div><span>Added electricity</span><strong>${electrificationNumber(area.added_electricity_kwh / 1000)} MWh</strong><small>per year</small></div>
             </div>
+            ${area.added_peak_kw > 0 ? `<p class="electrification-note">Added peak: the highest demand of the added heat pumps.${area.series
+        ? ' The highest station load can rise by less, because the two peaks can fall at different moments.' : ''}</p>` : ''}
             ${electrificationPeakMarkup(area)}${missing}${electrificationCongestionMarkup(area)}
         </section>`;
 }
@@ -240,14 +244,15 @@ function electrificationChartData(result, choice) {
         label, data, borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: 0, ...extra
     });
     if (choice === 'heat') {
-        const { start_date: start, gas_input_kwh: gas, heat_pump_electricity_kwh: pump } = result.daily;
+        // `pump` only covers the heat moved from gas; a server before 0.7.0 does not send it.
+        const { start_date: start, gas_input_kwh: gas, added_heat_pump_electricity_kwh: pump } = result.daily;
         const mwh = (values) => values.map((value) => value / 1000);
         return {
             unit: 'MWh per day',
             timeUnit: 'month',
             datasets: [
-                line('Gas', ElectrificationScenario.dailyPoints(start, mwh(gas)), ELECTRIFICATION_COLORS.gas),
-                line('Heat pumps, including existing non-gas heating', ElectrificationScenario.dailyPoints(start, mwh(pump)), ELECTRIFICATION_COLORS.heatPump)
+                line('Gas used (energy content, before boiler losses)', ElectrificationScenario.dailyPoints(start, mwh(gas)), ELECTRIFICATION_COLORS.gas),
+                ...(pump ? [line('Added heat pumps (electricity)', ElectrificationScenario.dailyPoints(start, mwh(pump)), ELECTRIFICATION_COLORS.heatPump)] : [])
             ]
         };
     }

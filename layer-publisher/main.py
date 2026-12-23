@@ -483,6 +483,9 @@ def create_pc6_table(cursor: Any, table: str, nullable: set[str]) -> None:
         )
         """
     )
+    # A table made before a field could be empty still refuses empty values.
+    for field in sorted(nullable):
+        cursor.execute(f"ALTER TABLE public.{table} ALTER COLUMN {field} DROP NOT NULL")
     cursor.execute(
         f"""
         CREATE INDEX IF NOT EXISTS idx_{table}_geom

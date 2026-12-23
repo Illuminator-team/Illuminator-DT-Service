@@ -57,6 +57,16 @@ test('errors become a sentence for the user', async () => {
     await assert.rejects(run(500, null), /failed \(500\)/);
 });
 
+test('postcodes that count as zero are named next to the totals', () => {
+    const none = { pc6: '2622DB', flags: ['no_gas_connections'] };
+    const missing = { pc6: '1486MG', flags: ['no_gas_data'] };
+    assert.equal(scenario.noGasSummary([], 3), '');
+    assert.equal(scenario.noGasSummary([missing], 1), '');
+    assert.match(scenario.noGasSummary([none], 1), /^This postcode has no gas connection/);
+    assert.match(scenario.noGasSummary([none, missing], 3), /^1 of the 3 selected postcodes has .* counts as zero/);
+    assert.match(scenario.noGasSummary([none, none], 3), /^2 of the 3 selected postcodes have .* count as zero/);
+});
+
 test('a run posts JSON to the congestion service', async () => {
     let call;
     const result = await scenario.run(async (url, options) => {
@@ -142,6 +152,16 @@ test('an answer for an earlier selection is dropped', async () => {
     answers[0]('old');
     await Promise.all([first, second]);
     assert.equal(evaluate('shown.join()'), 'new');
+});
+
+test('the heating chart shows only added heat pumps, and no such line from an older server', () => {
+    const { evaluate } = panelContext();
+    const chart = (daily) => {
+        evaluate(`daily = ${JSON.stringify({ start_date: '2023-01-01', gas_input_kwh: [1000], heat_pump_electricity_kwh: [5000], ...daily })}`);
+        return JSON.parse(evaluate("JSON.stringify(electrificationChartData({ daily }, 'heat').datasets.map(({ label, data }) => [label, data[0].y]))"));
+    };
+    assert.deepEqual(chart({ added_heat_pump_electricity_kwh: [0] }), [['Gas used (energy content, before boiler losses)', 1], ['Added heat pumps (electricity)', 0]]);
+    assert.deepEqual(chart({}), [['Gas used (energy content, before boiler losses)', 1]]);
 });
 
 test('the limit badge depends on both power factors', () => {

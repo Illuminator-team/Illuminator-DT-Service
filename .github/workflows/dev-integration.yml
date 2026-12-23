@@ -64,6 +64,18 @@ jobs:
           fi
           echo "${GHCR_TOKEN}" | docker login ghcr.io --username "JortGroen" --password-stdin
 
+      - name: Check that the scenario panel reacts to its sliders as expected
+        shell: bash
+        run: |
+          # The pinned scenario server with its own invented data.
+          IMAGE=$(grep -oE 'ghcr.io/jortgroen/congestion-backend@sha256:[0-9a-f]{64}' docker-compose.yml | head -1)
+          docker run -d --rm --name scenario-behaviour -p 127.0.0.1:18095:8080 \
+            -e CONGESTION_ADAPTER_MODE=fixture -e SCENARIO_MAX_VIEW=full "${IMAGE}"
+          trap 'docker stop scenario-behaviour' EXIT
+          timeout 60 bash -c 'until curl -sf http://127.0.0.1:18095/metadata >/dev/null; do sleep 1; done'
+          SCENARIO_URL=http://127.0.0.1:18095 SCENARIO_POSTCODES=9999XA,9999XB,9999XC,9999XE,9999XF,9999XH \
+            node --test tests/scenario-behaviour.test.js
+
       - name: Create ephemeral integration credentials and certificate
         shell: bash
         run: |

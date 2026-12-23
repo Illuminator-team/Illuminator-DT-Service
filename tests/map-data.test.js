@@ -133,7 +133,7 @@ test('the grid layer starts with only the supply areas and the MV/HV transformer
         path.join(__dirname, '..', 'policy-tool-frontend', 'index.html'), 'utf8'
     );
     const controls = [...html.matchAll(/<input type="checkbox" id="(grid-[a-z-]+)"([^>]*)>/g)];
-    assert.equal(controls.length, 8);
+    assert.equal(controls.length, 7);
     assert.deepEqual(
         controls.filter(([, , rest]) => / checked/.test(rest)).map(([, id]) => id),
         ['grid-capacity-areas', 'grid-mv-hv-transformers']
@@ -152,7 +152,7 @@ test('every local file is linked with the hash of its content, so a browser neve
     });
 });
 
-test('loads grid lines, transformers, and both PC6 reach maps as independent GeoServer layers', async () => {
+test('loads grid lines, transformers, and the LV/MV reach map as independent GeoServer layers', async () => {
     const calls = [];
     const payload = collection({
         component_id: 'grid-line-test',
@@ -166,19 +166,16 @@ test('loads grid lines, transformers, and both PC6 reach maps as independent Geo
     const lines = await mapData.loadGridLinesFeatureCollection(fetchImpl);
     const transformers = await mapData.loadGridTransformersFeatureCollection(fetchImpl);
     const lvMvReach = await mapData.loadGridLvMvReachFeatureCollection(fetchImpl);
-    const reach = await mapData.loadGridMvHvReachFeatureCollection(fetchImpl);
     const capacity = await mapData.loadGridCapacityFeatureCollection(fetchImpl);
 
     assert.equal(lines.source, 'geoserver_wfs');
     assert.equal(transformers.source, 'geoserver_wfs');
-    assert.equal(reach.source, 'geoserver_wfs');
     assert.equal(lvMvReach.source, 'geoserver_wfs');
     assert.equal(capacity.source, 'geoserver_wfs');
     assert.deepEqual(calls, [
         mapData.GRID_LINES_WFS_URL,
         mapData.GRID_TRANSFORMERS_WFS_URL,
         mapData.GRID_LV_MV_REACH_WFS_URL,
-        mapData.GRID_MV_HV_REACH_WFS_URL,
         mapData.GRID_CAPACITY_WFS_URL
     ]);
     assert.match(mapData.GRID_CAPACITY_WFS_URL, /typeNames=grid_capacity_limits&/);
@@ -490,7 +487,8 @@ test('grid details leave the persistent congestion controls in place', () => {
     assert.match(html, /id="grid-lv-mv-transformers"/);
     assert.match(html, /id="grid-mv-hv-transformers"/);
     assert.match(html, /id="grid-lv-mv-reach"/);
-    assert.match(html, /id="grid-mv-hv-reach"/);
+    // The grid model cannot tell which station feeds a postcode; the capaciteitskaart can.
+    assert.doesNotMatch(html + script, /mv-hv-reach|MvHvReach|mv_hv_transformer_reach/);
     assert.match(script, /function updateGridLineSidePanel\(prop\)/);
     assert.match(script, /function updateGridTransformerSidePanel\(prop\)/);
     assert.match(script, /function updateGridReachSidePanel\(prop, level\)/);

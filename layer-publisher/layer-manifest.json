@@ -7,7 +7,7 @@
       "id": "https://reformers01.ewi.tudelft.nl/id/layer/policy-tool/pc6-energy",
       "local_id": "layer:policy-tool:pc6-energy",
       "title": "Policy Tool PC6 Energy",
-      "description": "Legacy policy-tool annual gas, electricity consumption, and electricity production by PC6.",
+      "description": "Average annual gas use per gas connection, and average electricity use and feed-in per connection, by PC6 (2023). A gas value of 0 means no gas connection; empty values are not published.",
       "model": "policy-tool",
       "group": "consumption",
       "model_id": "legacy-policy-tool",
@@ -36,17 +36,20 @@
         {
           "name": "p6_gasm3_2023",
           "type": "number",
-          "unit": "m3/year"
+          "unit": "m3/year",
+          "nullable": true
         },
         {
           "name": "p6_kwh_2023",
           "type": "number",
-          "unit": "kWh/year"
+          "unit": "kWh/year",
+          "nullable": true
         },
         {
           "name": "p6_kwh_productie_2023",
           "type": "number",
-          "unit": "kWh/year"
+          "unit": "kWh/year",
+          "nullable": true
         }
       ],
       "data_quality": {

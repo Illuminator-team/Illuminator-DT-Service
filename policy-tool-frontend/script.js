@@ -22,7 +22,6 @@ let pvLayer;
 let gridLineLayers = {};
 let gridTransformerLayers = {};
 let gridLvMvReachLayer;
-let gridMvHvReachLayer;
 let gridCapacityLayer;
 let gridHasFit = false;
 let windTurbinesLayer;
@@ -40,8 +39,7 @@ let pvLayerSource = 'loading';
 const gridLayerSources = {
     grid_lines: 'loading',
     grid_transformers: 'loading',
-    grid_lv_mv_transformer_reach: 'loading',
-    grid_mv_hv_transformer_reach: 'loading'
+    grid_lv_mv_transformer_reach: 'loading'
 };
 // The capaciteitskaart is optional and loaded on first use; it does not count
 // towards the grid status.
@@ -139,7 +137,7 @@ function getConsumptionColor(value) {
            value > 1000000 ? '#dadaeb' : value > 0 ? '#f2f0f7' : '#f0f0f0';
 }
 
-// null when the source does not publish a value for this postcode.
+// null when the source does not publish a value for this postcode. A gas value of 0 means no gas connection.
 function pc6Value(properties) {
     const value = currentMetric === 'gas' ? properties.p6_gasm3_2023 : properties.p6_kwh_2023;
     return value === null || value === undefined ? null : Number(value) || 0;
@@ -152,7 +150,8 @@ function style(feature) {
         color: '#ffffff',
         fillOpacity: 0.62,
         fillColor: pc6Value(feature.properties) === null
-            ? '#c3c8d2' : getColor(pc6Value(feature.properties), currentMetric)
+            ? '#c3c8d2' : hasNoGas(feature.properties) ? NO_GAS_COLOR
+                : getColor(pc6Value(feature.properties), currentMetric)
     };
     if (hasElectrificationPanel
         && electrificationSelection.has(
@@ -165,12 +164,17 @@ function style(feature) {
     return styleObj;
 }
 
+const NO_GAS_COLOR = '#ffffff';
+function hasNoGas(properties) {
+    return currentMetric === 'gas' && pc6Value(properties) === 0;
+}
+
 function pc6Tooltip(layer) {
     const properties = layer.feature.properties;
     const unit = currentMetric === 'gas' ? 'm³ gas' : 'kWh';
     return `<strong>${escapeHtml(properties.postcode6)}</strong><br>`
-        + (pc6Value(properties) === null ? 'Not available'
-            : `${Math.round(pc6Value(properties)).toLocaleString('nl-NL')} ${unit}`);
+        + (pc6Value(properties) === null ? 'Not available' : hasNoGas(properties) ? 'No gas connection'
+            : `${Math.round(pc6Value(properties)).toLocaleString('nl-NL')} ${unit} per connection`);
 }
 
 // The side panel shows either the scenario or the details of a clicked map feature.
@@ -496,7 +500,6 @@ function allGridLayers() {
         ...Object.values(gridLineLayers),
         gridLvMvReachLayer,
         ...Object.values(gridTransformerLayers),
-        gridMvHvReachLayer,
         gridCapacityLayer
     ].filter(Boolean);
 }
@@ -514,7 +517,6 @@ function selectedGridLayers() {
     const layers = [];
     if (gridControlChecked('grid-capacity-areas') && gridCapacityLayer) layers.push(gridCapacityLayer);
     if (gridControlChecked('grid-lv-mv-reach') && gridLvMvReachLayer) layers.push(gridLvMvReachLayer);
-    if (gridControlChecked('grid-mv-hv-reach') && gridMvHvReachLayer) layers.push(gridMvHvReachLayer);
     if (gridControlChecked('grid-lv-lines') && gridLineLayers.lv) layers.push(gridLineLayers.lv);
     if (gridControlChecked('grid-mv-lines') && gridLineLayers.mv) layers.push(gridLineLayers.mv);
     if (gridControlChecked('grid-hv-lines') && gridLineLayers.hv) layers.push(gridLineLayers.hv);
@@ -973,32 +975,6 @@ async function loadMap() {
 
 
     try {
-        const result = await Pc6MapData.loadGridMvHvReachFeatureCollection(fetch);
-        gridMvHvReachLayer = L.geoJSON(result.data, {
-            renderer: gridCanvasRenderer,
-            style: gridReachStyle,
-            onEachFeature: (feature, layer) => {
-                layer.on({
-                    mouseover: (event) => event.target.setStyle({ weight: 4, fillOpacity: 0.22 }),
-                    mouseout: (event) => event.target.setStyle(gridReachStyle(feature)),
-                    click: (event) => {
-                        updateGridReachSidePanel(feature.properties, 'MV/HV');
-                        map.fitBounds(event.target.getBounds(), { padding: [40, 40] });
-                    }
-                });
-            }
-        });
-        updateLayerStatus('grid_mv_hv_transformer_reach', result.source);
-    } catch (error) {
-        console.error('Grid MV/HV transformer reach load failed:', error);
-        updateLayerStatus('grid_mv_hv_transformer_reach', 'failed', error.message);
-        const control = document.getElementById('grid-mv-hv-reach');
-        control.disabled = true;
-        control.parentElement.title = 'MV/HV transformer reach layer is unavailable';
-    }
-
-
-    try {
         const result = await Pc6MapData.loadWindTurbinesFeatureCollection(fetch);
         windTurbinesLayer = L.geoJSON(result.data, {
             pointToLayer: (feature, latlng) => L.circleMarker(latlng, windTurbineStyle(feature)),
@@ -1097,13 +1073,12 @@ function updateLegend() {
                 ['grid-hv-lines', '#24292e', 'HV lines'],
                 ['grid-lv-mv-transformers', '#7651a8', 'LV / MV transformers'],
                 ['grid-mv-hv-transformers', '#e58c2c', 'MV / HV transformers'],
-                ['grid-lv-mv-reach', '#7a4c9f', 'LV / MV reach (PC6 shares)'],
-                ['grid-mv-hv-reach', '#16845b', 'MV / HV reach (PC6 shares)']
+                ['grid-lv-mv-reach', '#7a4c9f', 'LV / MV reach (PC6 shares, model estimate)']
             ];
             entries.filter(([id]) => gridControlChecked(id)).forEach(([, color, label]) => {
                 div.innerHTML += `<i style="background:${color}"></i> ${label}<br>`;
             });
-            if (gridControlChecked('grid-mv-hv-reach') || gridControlChecked('grid-lv-mv-reach')) {
+            if (gridControlChecked('grid-lv-mv-reach')) {
                 div.innerHTML += '<i style="background:#9ca3af;opacity:0.5"></i> Reach: no station determined<br>';
             }
             if (gridControlChecked('grid-capacity-areas')) {
@@ -1166,7 +1141,7 @@ function updateLegend() {
         }
         if (currentMetric === 'consumption_areas') {
             const grades = [0, 1000000, 3000000, 7500000, 15000000, 30000000];
-            div.innerHTML = '<div class="legend-title">ANNUAL ELECTRICITY (kWh)</div>';
+            div.innerHTML = '<div class="legend-title">MODELLED ELECTRICITY USE, TOTAL OF THE AREA (kWh/YEAR)</div>';
             grades.forEach((grade, index) => {
                 const upper = grades[index + 1];
                 const label = `${(grade / 1000000).toLocaleString('nl-NL')}${upper ? `-${upper / 1000000}` : '+'} M`;
@@ -1179,7 +1154,7 @@ function updateLegend() {
             currentMetric === 'gas' ? [0, 400, 600, 800, 1000, 1200, 1500] :
             [0, 1500, 2000, 2500, 3000, 3500, 4000];
         const title = isPvCapacity ? 'PV CAPACITY (kWp)' :
-            currentMetric === 'gas' ? 'GAS (m³)' : 'ELEC (kWh)';
+            currentMetric === 'gas' ? 'AVERAGE GAS USE PER CONNECTION (m³/YEAR)' : 'AVERAGE ELECTRICITY FROM THE GRID PER CONNECTION (kWh/YEAR)';
         
         div.innerHTML = `<div style="margin-bottom:8px; font-weight:700; font-size:9px;">${title}</div>`;
         
@@ -1188,6 +1163,9 @@ function updateLegend() {
             div.innerHTML += `<i style="background:${color}"></i> ${g}${grades[i+1] ? '&ndash;'+grades[i+1] : '+'}<br>`;
         });
         const missing = !isPvCapacity && pc6Layer?.getLayers().some((l) => pc6Value(l.feature.properties) === null);
+        if (!isPvCapacity && pc6Layer?.getLayers().some((l) => hasNoGas(l.feature.properties))) {
+            div.innerHTML += `<i style="background:${NO_GAS_COLOR};outline:1px solid #9b9b9b;outline-offset:-1px"></i> No gas connection<br>`;
+        }
         if (missing) div.innerHTML += '<i style="background:#c3c8d2"></i> Not available<br>';
         return div;
     };
@@ -1205,17 +1183,17 @@ function updateSidePanel(prop) {
 
     openFeaturePanel().innerHTML = `
         <div class="pc6-header">${escapeHtml(prop.postcode6)}</div>
-        <div class="column-header">Per year (${region.energyYear || 2023})</div>
+        <div class="column-header">Average per connection, per year (${region.energyYear || 2023})</div>
         <div class="data-group">
             <div class="data-label">Gas</div>
-            <div class="data-value">${formatPublished(prop.p6_gasm3_2023, 'm³')}</div>
+            <div class="data-value">${prop.p6_gasm3_2023 === 0 ? 'No gas connection' : formatPublished(prop.p6_gasm3_2023, 'm³')}</div>
         </div>
         <div class="data-group">
-            <div class="data-label">Electricity</div>
+            <div class="data-label">Electricity taken from the grid</div>
             <div class="data-value">${formatPublished(prop.p6_kwh_2023, 'kWh')}</div>
         </div>
         <div class="data-group">
-            <div class="data-label">PV yield</div>
+            <div class="data-label">Fed into the grid</div>
             <div class="data-value">${formatPublished(prop.p6_kwh_productie_2023, 'kWh')}</div>
         </div>
 
@@ -1228,6 +1206,11 @@ function updateSidePanel(prop) {
             <strong>METHODOLOGY</strong><br>
             Geometry: CBS ${region.pc6Year || 2021} PC6 boundaries.<br>
             Energy: ${region.energySource || 'VNG (CBS) energy statistics 2023'}.<br>
+            The figures are averages over the small connections of the postcode or of a range of postcodes, not the total
+            of the postcode. Large connections, such as shared boilers and large companies, are not included. Solar
+            power that is used directly is in neither electricity figure, so homes with solar panels use more electricity
+            than is shown here.<br>
+            ${region.feedInNote ? `${region.feedInNote}<br>` : ''}
             Source: ${sourceLabel}.
         </div>
     `;

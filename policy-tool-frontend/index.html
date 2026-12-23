@@ -6,7 +6,7 @@
     <title>Alkmaar Urban Energy Analytics</title>
     
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="style.css?v=934a7c5c" />
+    <link rel="stylesheet" href="style.css?v=ef3c94fb" />
 </head>
 <body>
 
@@ -23,11 +23,11 @@
     <div class="radio-group">
         <div class="radio-item">
             <input type="radio" autocomplete="off" name="layer" value="gas" id="r-gas" checked> 
-            <label for="r-gas">Gas use (m³)</label>
+            <label for="r-gas">Gas use per connection (m³)</label>
         </div>
         <div class="radio-item">
             <input type="radio" autocomplete="off" name="layer" value="elec" id="r-elec"> 
-            <label for="r-elec">Electricity use (kWh)</label>
+            <label for="r-elec">Electricity from the grid per connection (kWh)</label>
         </div>
         <div class="radio-item">
             <input type="radio" autocomplete="off" name="layer" value="heating_method" id="r-heating-method">
@@ -35,7 +35,7 @@
         </div>
         <div class="radio-item">
             <input type="radio" autocomplete="off" name="layer" value="consumption_areas" id="r-consumption-areas">
-            <label for="r-consumption-areas">Consumption per buurt/wijk</label>
+            <label for="r-consumption-areas">Modelled electricity use per area (2023)</label>
         </div>
         <div class="radio-item">
             <input type="radio" autocomplete="off" name="layer" value="pv_capacity" id="r-pv-capacity">
@@ -93,12 +93,7 @@
         <label class="visibility-item" for="grid-lv-mv-reach">
             <input type="checkbox" id="grid-lv-mv-reach" autocomplete="off">
             <span class="area-swatch area-swatch-lv-mv" aria-hidden="true"></span>
-            <span>LV/MV reach (PC6 shares)</span>
-        </label>
-        <label class="visibility-item" for="grid-mv-hv-reach">
-            <input type="checkbox" id="grid-mv-hv-reach" autocomplete="off">
-            <span class="area-swatch area-swatch-mv-hv" aria-hidden="true"></span>
-            <span>MV/HV reach (PC6 shares)</span>
+            <span>LV/MV reach (PC6 shares, model estimate)</span>
         </label>
     </fieldset>
     <fieldset id="heat-visibility" class="grid-visibility heat-visibility" hidden>
@@ -267,13 +262,13 @@
 </dialog>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="regions.js?v=03fc36f7"></script>
-    <script src="map-data.js?v=a87477dc"></script>
+    <script src="regions.js?v=35e7ead2"></script>
+    <script src="map-data.js?v=967604f8"></script>
     <script src="heat-visualization.js?v=45ca9565"></script>
     <script src="heating-method.js?v=4d8d8662"></script>
-    <script src="electrification-scenario.js?v=768143e7"></script>
-    <script src="electrification-panel.js?v=50e4720d"></script>
-    <script src="script.js?v=a15b862c"></script>
+    <script src="electrification-scenario.js?v=0cf7ac9a"></script>
+    <script src="electrification-panel.js?v=ca7840e3"></script>
+    <script src="script.js?v=22bdb281"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
 </body>

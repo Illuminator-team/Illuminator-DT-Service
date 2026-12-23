@@ -8,7 +8,10 @@
     // The address of the page names the region: /dashboard/ or /Delft/. Traefik serves both from this folder.
     const REGIONS = Object.freeze({
         alkmaar: Object.freeze({
-            id: 'alkmaar', title: 'Alkmaar', path: '/dashboard/', center: [52.632, 4.753], example: '1811AB, 1811AC',
+            id: 'alkmaar', title: 'Alkmaar',
+            feedInNote: 'The source calls the electricity fed into the grid "production" and does not explain the figure,'
+                + ' so it is less certain.',
+            path: '/dashboard/', center: [52.632, 4.753], example: '1811AB, 1811AC',
             heating: 'data/alkmaar_heating.geojson'
         }),
         delft: Object.freeze({
@@ -30,6 +33,7 @@
             pc6: Object.freeze({ typeName: 'delft_pc6_energy', fallback: 'data/delft_energy_map.geojson' }),
             groups: 'data/delft_groups.json',
             note: 'Sources: Stedin open data (1 January 2026, CC BY 4.0), BAG, CBS, capacity map of Netbeheer Nederland.',
+            noGasNote: 'In Delft this can also mean that the gas use is unknown, so the added load can be too low.',
             // Questions about the data that are still open; shown above the results.
             openPoints: Object.freeze([
                 'Voorhof: gas of homes is about 50% below CBS (2024). According to CBS, 38% of'
@@ -40,7 +44,11 @@
                     + ' Buitenhof-Noord, Gillisbuurt, Vrijheidsbuurt and Het Rode Dorp.',
                 'Until this is solved, the added load is too low there. The source only has small connections; a'
                     + ' shared boiler usually has a large one.',
-                '48 postcodes have no published gas value and 19 no electricity value.',
+                'The scenario counts 177 postcodes as zero gas, so heat pumps add no load there. For 48 of them the gas'
+                    + ' use is not published. In the other 129 the gas map shows the average of a range of postcodes,'
+                    + ' but the source gives connections per range and not per building, so it is not known whether'
+                    + ' these postcodes use gas.',
+                '19 postcodes have no published electricity value.',
                 'The limits of the stations Delft 3, 6 and 7 are not published.'
             ])
         })

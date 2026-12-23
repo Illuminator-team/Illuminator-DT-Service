@@ -1362,7 +1362,7 @@ def check_congestion_model_api(client: SmokeClient) -> None:
         metadata.get("service") == "congestion-backend",
         "Congestion service identity drift",
     )
-    require(metadata.get("service_version") == "0.6.0", "Congestion version drift")
+    require(metadata.get("service_version") == "0.7.0", "Congestion version drift")
     require(metadata.get("contract_version") == "1.0.0", "Congestion contract drift")
     require(metadata.get("temporal_resolution") == "PT15M", "Congestion resolution drift")
     require(metadata.get("canonical_unit") == "kW", "Congestion unit drift")
@@ -1715,7 +1715,7 @@ def check_dashboard(client: SmokeClient) -> None:
     for control_id in (
         b"grid-lv-lines", b"grid-mv-lines", b"grid-hv-lines",
         b"grid-lv-mv-transformers", b"grid-mv-hv-transformers",
-        b"grid-lv-mv-reach", b"grid-mv-hv-reach", b"grid-capacity-areas",
+        b"grid-lv-mv-reach", b"grid-capacity-areas",
     ):
         require(control_id in dashboard, f"Dashboard Grid visibility control is missing: {control_id!r}")
     require(b"r-wind-turbines" in dashboard, "Dashboard Wind layer control is missing")
@@ -1749,7 +1749,6 @@ def check_dashboard(client: SmokeClient) -> None:
     require(b"public_ev_chargers" in script, "Dashboard is not configured for EV WFS")
     require(b"grid_lines" in script, "Dashboard is not configured for grid lines WFS")
     require(b"grid_transformers" in script, "Dashboard is not configured for transformers WFS")
-    require(b"grid_mv_hv_transformer_reach" in script, "Dashboard is not configured for MV/HV reach WFS")
     require(b"grid_lv_mv_transformer_reach" in script, "Dashboard is not configured for LV/MV reach WFS")
     require(b"grid_capacity_limits" in script, "Dashboard is not configured for the capaciteitskaart WFS")
     require(b"public_wind_turbines" in script, "Dashboard is not configured for Wind WFS")

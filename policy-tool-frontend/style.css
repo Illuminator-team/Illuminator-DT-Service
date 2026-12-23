@@ -296,6 +296,7 @@ input[type="text"] {
 #electrification-open-points summary { font-weight: 600; cursor: pointer; }
 #electrification-open-points ul { margin: 8px 0 0; padding-left: 18px; }
 .electrification-note { margin: 6px 0 12px; color: var(--ink-soft); font-size: 11px; }
+.electrification-warning { margin: 8px 0; padding: 8px 10px; border-left: 3px solid #d98a00; background: #fff6e0; color: var(--ink); font-size: 12px; line-height: 1.4; }
 .electrification-table { width: 100%; margin: 8px 0; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
 .electrification-table th, .electrification-table td { padding: 5px 0 5px 8px; border-bottom: 1px solid var(--line); text-align: right; }
 .electrification-table th:first-child { padding-left: 0; text-align: left; font-weight: 500; }
@@ -367,11 +368,6 @@ input[type="text"] {
 .area-swatch-lv-mv {
     border: 1px solid #7a4c9f;
     background: rgba(122, 76, 159, 0.2);
-}
-
-.area-swatch-mv-hv {
-    border: 1px solid #16845b;
-    background: rgba(22, 132, 91, 0.2);
 }
 
 .area-swatch-capacity {
