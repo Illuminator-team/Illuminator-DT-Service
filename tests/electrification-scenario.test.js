@@ -150,8 +150,8 @@ test('the heating chart shows only added heat pumps, and no such line from an ol
         evaluate(`daily = ${JSON.stringify({ start_date: '2023-01-01', gas_input_kwh: [1000], heat_pump_electricity_kwh: [5000], ...daily })}`);
         return JSON.parse(evaluate("JSON.stringify(electrificationChartData({ daily }, 'heat').datasets.map(({ label, data }) => [label, data[0].y]))"));
     };
-    assert.deepEqual(chart({ added_heat_pump_electricity_kwh: [0] }), [['Gas', 1], ['Added heat pumps (electricity)', 0]]);
-    assert.deepEqual(chart({}), [['Gas', 1]]);
+    assert.deepEqual(chart({ added_heat_pump_electricity_kwh: [0] }), [['Gas used (energy content, before boiler losses)', 1], ['Added heat pumps (electricity)', 0]]);
+    assert.deepEqual(chart({}), [['Gas used (energy content, before boiler losses)', 1]]);
 });
 
 test('the limit badge depends on both power factors', () => {

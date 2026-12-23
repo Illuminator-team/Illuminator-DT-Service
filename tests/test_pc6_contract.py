@@ -82,7 +82,11 @@ class Pc6ContractTest(unittest.TestCase):
         self.assertEqual(sum(r.p6_gasm3_2023 is None for r in records), 48)
         self.assertEqual(sum(r.p6_kwh_2023 is None for r in records), 19)
         self.assertFalse(any(r.p6_gasm3_2023 == 0 or r.p6_kwh_2023 == 0 for r in records))
-        self.assertTrue(all(r.p6_kwh_productie_2023 is not None for r in self.records))
+        # Alkmaar: 0 m3 means no gas connection, an empty value is not published.
+        self.assertEqual(sum(r.p6_gasm3_2023 == 0 for r in self.records), 181)
+        self.assertEqual(sum(r.p6_gasm3_2023 is None for r in self.records), 29)
+        self.assertEqual(sum(r.p6_kwh_2023 is None for r in self.records), 46)
+        self.assertFalse(any(r.p6_kwh_2023 == 0 for r in self.records))
         self.assertFalse(
             {record.postcode6 for record in records}
             & {record.postcode6 for record in self.records}

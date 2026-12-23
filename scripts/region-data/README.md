@@ -45,3 +45,8 @@ woningen, 2025" (CC BY 4.0) and the CBS neighbourhood borders of 2025:
 python make_heating_map.py cbs.xlsx GM0503 delft_heating.geojson 4.30 51.95 4.42 52.04
 python make_heating_map.py cbs.xlsx GM0361 alkmaar_heating.geojson 4.65 52.50 4.95 52.72
 ```
+## Average use per connection in Alkmaar
+
+`set_alkmaar_values.py` puts the gas and electricity averages in `data/alkmaar_energy_map.geojson`. The first map
+counted addresses without gas as zero use. Now the gas value is the average per gas connection, equal to the value
+of the scenario for every postcode. 0 means no gas connection (181 postcodes); empty means not published.

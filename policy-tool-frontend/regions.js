@@ -8,7 +8,10 @@
     // The address of the page names the region: /dashboard/ or /Delft/. Traefik serves both from this folder.
     const REGIONS = Object.freeze({
         alkmaar: Object.freeze({
-            id: 'alkmaar', title: 'Alkmaar', path: '/dashboard/', center: [52.632, 4.753], example: '1811AB, 1811AC',
+            id: 'alkmaar', title: 'Alkmaar',
+            feedInNote: 'The source calls the electricity fed into the grid "production" and does not explain the figure,'
+                + ' so it is less certain.',
+            path: '/dashboard/', center: [52.632, 4.753], example: '1811AB, 1811AC',
             heating: 'data/alkmaar_heating.geojson'
         }),
         delft: Object.freeze({
@@ -41,6 +44,8 @@
                 'Until this is solved, the added load is too low there. The source only has small connections; a'
                     + ' shared boiler usually has a large one.',
                 '48 postcodes have no published gas value and 19 no electricity value.',
+                'In 129 postcodes the gas map shows the average of a range of postcodes, but the scenario places no gas'
+                    + ' connection there, because the source gives connections per range and not per building.',
                 'The limits of the stations Delft 3, 6 and 7 are not published.'
             ])
         })

@@ -139,7 +139,7 @@ function getConsumptionColor(value) {
            value > 1000000 ? '#dadaeb' : value > 0 ? '#f2f0f7' : '#f0f0f0';
 }
 
-// null when the source does not publish a value for this postcode.
+// null when the source does not publish a value for this postcode. A gas value of 0 means no gas connection.
 function pc6Value(properties) {
     const value = currentMetric === 'gas' ? properties.p6_gasm3_2023 : properties.p6_kwh_2023;
     return value === null || value === undefined ? null : Number(value) || 0;
@@ -152,7 +152,8 @@ function style(feature) {
         color: '#ffffff',
         fillOpacity: 0.62,
         fillColor: pc6Value(feature.properties) === null
-            ? '#c3c8d2' : getColor(pc6Value(feature.properties), currentMetric)
+            ? '#c3c8d2' : hasNoGas(feature.properties) ? NO_GAS_COLOR
+                : getColor(pc6Value(feature.properties), currentMetric)
     };
     if (hasElectrificationPanel
         && electrificationSelection.has(
@@ -165,12 +166,17 @@ function style(feature) {
     return styleObj;
 }
 
+const NO_GAS_COLOR = '#ffffff';
+function hasNoGas(properties) {
+    return currentMetric === 'gas' && pc6Value(properties) === 0;
+}
+
 function pc6Tooltip(layer) {
     const properties = layer.feature.properties;
     const unit = currentMetric === 'gas' ? 'm³ gas' : 'kWh';
     return `<strong>${escapeHtml(properties.postcode6)}</strong><br>`
-        + (pc6Value(properties) === null ? 'Not available'
-            : `${Math.round(pc6Value(properties)).toLocaleString('nl-NL')} ${unit}`);
+        + (pc6Value(properties) === null ? 'Not available' : hasNoGas(properties) ? 'No gas connection'
+            : `${Math.round(pc6Value(properties)).toLocaleString('nl-NL')} ${unit} per connection`);
 }
 
 // The side panel shows either the scenario or the details of a clicked map feature.
@@ -1166,7 +1172,7 @@ function updateLegend() {
         }
         if (currentMetric === 'consumption_areas') {
             const grades = [0, 1000000, 3000000, 7500000, 15000000, 30000000];
-            div.innerHTML = '<div class="legend-title">ANNUAL ELECTRICITY (kWh)</div>';
+            div.innerHTML = '<div class="legend-title">MODELLED ELECTRICITY USE, TOTAL OF THE AREA (kWh/YEAR)</div>';
             grades.forEach((grade, index) => {
                 const upper = grades[index + 1];
                 const label = `${(grade / 1000000).toLocaleString('nl-NL')}${upper ? `-${upper / 1000000}` : '+'} M`;
@@ -1179,7 +1185,7 @@ function updateLegend() {
             currentMetric === 'gas' ? [0, 400, 600, 800, 1000, 1200, 1500] :
             [0, 1500, 2000, 2500, 3000, 3500, 4000];
         const title = isPvCapacity ? 'PV CAPACITY (kWp)' :
-            currentMetric === 'gas' ? 'GAS (m³)' : 'ELEC (kWh)';
+            currentMetric === 'gas' ? 'AVERAGE GAS USE PER CONNECTION (m³/YEAR)' : 'AVERAGE ELECTRICITY FROM THE GRID PER CONNECTION (kWh/YEAR)';
         
         div.innerHTML = `<div style="margin-bottom:8px; font-weight:700; font-size:9px;">${title}</div>`;
         
@@ -1188,6 +1194,9 @@ function updateLegend() {
             div.innerHTML += `<i style="background:${color}"></i> ${g}${grades[i+1] ? '&ndash;'+grades[i+1] : '+'}<br>`;
         });
         const missing = !isPvCapacity && pc6Layer?.getLayers().some((l) => pc6Value(l.feature.properties) === null);
+        if (!isPvCapacity && pc6Layer?.getLayers().some((l) => hasNoGas(l.feature.properties))) {
+            div.innerHTML += `<i style="background:${NO_GAS_COLOR};outline:1px solid #9b9b9b;outline-offset:-1px"></i> No gas connection<br>`;
+        }
         if (missing) div.innerHTML += '<i style="background:#c3c8d2"></i> Not available<br>';
         return div;
     };
@@ -1205,17 +1214,17 @@ function updateSidePanel(prop) {
 
     openFeaturePanel().innerHTML = `
         <div class="pc6-header">${escapeHtml(prop.postcode6)}</div>
-        <div class="column-header">Per year (${region.energyYear || 2023})</div>
+        <div class="column-header">Average per connection, per year (${region.energyYear || 2023})</div>
         <div class="data-group">
             <div class="data-label">Gas</div>
-            <div class="data-value">${formatPublished(prop.p6_gasm3_2023, 'm³')}</div>
+            <div class="data-value">${prop.p6_gasm3_2023 === 0 ? 'No gas connection' : formatPublished(prop.p6_gasm3_2023, 'm³')}</div>
         </div>
         <div class="data-group">
-            <div class="data-label">Electricity</div>
+            <div class="data-label">Electricity taken from the grid</div>
             <div class="data-value">${formatPublished(prop.p6_kwh_2023, 'kWh')}</div>
         </div>
         <div class="data-group">
-            <div class="data-label">PV yield</div>
+            <div class="data-label">Fed into the grid</div>
             <div class="data-value">${formatPublished(prop.p6_kwh_productie_2023, 'kWh')}</div>
         </div>
 
@@ -1228,6 +1237,11 @@ function updateSidePanel(prop) {
             <strong>METHODOLOGY</strong><br>
             Geometry: CBS ${region.pc6Year || 2021} PC6 boundaries.<br>
             Energy: ${region.energySource || 'VNG (CBS) energy statistics 2023'}.<br>
+            The figures are averages over the small connections of the postcode or of a range of postcodes, not the total
+            of the postcode. Large connections, such as shared boilers and large companies, are not included. Solar
+            power that is used directly is in neither electricity figure, so homes with solar panels use more electricity
+            than is shown here.<br>
+            ${region.feedInNote ? `${region.feedInNote}<br>` : ''}
             Source: ${sourceLabel}.
         </div>
     `;

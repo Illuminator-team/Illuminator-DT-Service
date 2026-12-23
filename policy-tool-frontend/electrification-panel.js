@@ -220,6 +220,8 @@ function electrificationAreaMarkup(area) {
                 <div><span>Added peak</span><strong>${electrificationNumber(area.added_peak_kw)} kW</strong>${share}</div>
                 <div><span>Added electricity</span><strong>${electrificationNumber(area.added_electricity_kwh / 1000)} MWh</strong><small>per year</small></div>
             </div>
+            ${area.added_peak_kw > 0 ? `<p class="electrification-note">Added peak: the highest demand of the added heat pumps.${area.series
+        ? ' The highest station load can rise by less, because the two peaks can fall at different moments.' : ''}</p>` : ''}
             ${electrificationPeakMarkup(area)}${missing}${electrificationCongestionMarkup(area)}
         </section>`;
 }
@@ -247,7 +249,7 @@ function electrificationChartData(result, choice) {
             unit: 'MWh per day',
             timeUnit: 'month',
             datasets: [
-                line('Gas', ElectrificationScenario.dailyPoints(start, mwh(gas)), ELECTRIFICATION_COLORS.gas),
+                line('Gas used (energy content, before boiler losses)', ElectrificationScenario.dailyPoints(start, mwh(gas)), ELECTRIFICATION_COLORS.gas),
                 ...(pump ? [line('Added heat pumps (electricity)', ElectrificationScenario.dailyPoints(start, mwh(pump)), ELECTRIFICATION_COLORS.heatPump)] : [])
             ]
         };
