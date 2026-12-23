@@ -6,12 +6,13 @@
     <title>Alkmaar Urban Energy Analytics</title>
     
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="style.css?v=47948509" />
+    <link rel="stylesheet" href="style.css?v=48f3413b" />
 </head>
 <body>
 
 <div id="search-box" class="floating-ui">
     <div class="search-flex">
+        <select id="region-select" aria-label="Region" autocomplete="off"><option>Alkmaar</option></select>
         <input type="text" id="search-input" placeholder="Find a postcode" aria-label="Find a postcode">
         <button id="search-btn">Search</button>
     </div>
@@ -181,6 +182,7 @@
             </div>
             <p id="electrification-empty" class="hint">Click postcodes on the map, or type them below.</p>
             <p class="hint hint-layer">Choose the gas or electricity layer to pick postcodes on the map.</p>
+            <div id="electrification-groups" class="groups" role="group" aria-label="Add a whole area" hidden></div>
             <div id="electrification-chips" class="chips"></div>
             <form id="electrification-form" class="add-form">
                 <input type="text" id="electrification-input" placeholder="1811AB, 1811AC" aria-label="Postcodes to add" autocomplete="off">
@@ -213,6 +215,11 @@
             <button type="button" id="electrification-retry" class="link-btn" hidden>Try again</button>
         </div>
 
+        <details id="electrification-open-points" class="card" open hidden>
+            <summary>Open points in the data</summary>
+            <ul></ul>
+        </details>
+
         <div id="electrification-output" hidden>
             <div id="electrification-summary"></div>
             <div class="card">
@@ -234,6 +241,19 @@
             <div class="placeholder-text">Click something on the map to see its data.</div>
         </div>
     </section>
+
+    <footer id="funding">
+        <img src="eu-flag.svg" alt="Flag of the European Union" width="54" height="36">
+        <div>
+            <strong>Funded by the European Union</strong>
+            <p><a href="https://cordis.europa.eu/project/id/101136211" target="_blank" rel="noopener">REFORMERS</a>,
+                Horizon Europe call HORIZON-CL5-2023-D3-01, grant agreement No 101136211</p>
+            <details><summary>Disclaimer</summary>
+                <p>Views and opinions expressed are however those of the author(s) only and do not necessarily reflect
+                    those of the European Union or CINEA. Neither the European Union nor the granting authority can be
+                    held responsible for them.</p></details>
+        </div>
+    </footer>
 </aside>
 
 <dialog id="electrification-dialog" aria-labelledby="electrification-dialog-title">
@@ -243,11 +263,12 @@
 </dialog>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="map-data.js?v=dd1b5d0d"></script>
+    <script src="regions.js?v=0bb793c0"></script>
+    <script src="map-data.js?v=a87477dc"></script>
     <script src="heat-visualization.js?v=45ca9565"></script>
-    <script src="electrification-scenario.js?v=a9c96205"></script>
-    <script src="electrification-panel.js?v=2ddb66b5"></script>
-    <script src="script.js?v=d34fd08e"></script>
+    <script src="electrification-scenario.js?v=768143e7"></script>
+    <script src="electrification-panel.js?v=50e4720d"></script>
+    <script src="script.js?v=49f2b9ee"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
 </body>

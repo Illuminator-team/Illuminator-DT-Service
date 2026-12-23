@@ -1,5 +1,8 @@
 // Initialize Map
-const map = L.map('map', { zoomControl: false }).setView([52.632, 4.753], 13);
+// An older cached page has no regions.js; it shows the first region.
+const region = typeof Regions === 'undefined'
+    ? { id: 'alkmaar', center: [52.632, 4.753] } : Regions.current(window.location.pathname);
+const map = L.map('map', { zoomControl: false }).setView(region.center, 13);
 
 L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
@@ -132,8 +135,10 @@ function getConsumptionColor(value) {
            value > 1000000 ? '#dadaeb' : value > 0 ? '#f2f0f7' : '#f0f0f0';
 }
 
+// null when the source does not publish a value for this postcode.
 function pc6Value(properties) {
-    return Number(currentMetric === 'gas' ? properties.p6_gasm3_2023 : properties.p6_kwh_2023) || 0;
+    const value = currentMetric === 'gas' ? properties.p6_gasm3_2023 : properties.p6_kwh_2023;
+    return value === null || value === undefined ? null : Number(value) || 0;
 }
 
 function style(feature) {
@@ -142,7 +147,8 @@ function style(feature) {
         opacity: 0.4,
         color: '#ffffff',
         fillOpacity: 0.62,
-        fillColor: getColor(pc6Value(feature.properties), currentMetric)
+        fillColor: pc6Value(feature.properties) === null
+            ? '#c3c8d2' : getColor(pc6Value(feature.properties), currentMetric)
     };
     if (hasElectrificationPanel
         && electrificationSelection.has(
@@ -159,7 +165,8 @@ function pc6Tooltip(layer) {
     const properties = layer.feature.properties;
     const unit = currentMetric === 'gas' ? 'm³ gas' : 'kWh';
     return `<strong>${escapeHtml(properties.postcode6)}</strong><br>`
-        + `${Math.round(pc6Value(properties)).toLocaleString('nl-NL')} ${unit}`;
+        + (pc6Value(properties) === null ? 'Not available'
+            : `${Math.round(pc6Value(properties)).toLocaleString('nl-NL')} ${unit}`);
 }
 
 // The side panel shows either the scenario or the details of a clicked map feature.
@@ -677,7 +684,7 @@ function createHeatMapLayer(layerId, featureCollection) {
 
 async function loadMap() {
     try {
-        const result = await Pc6MapData.loadPc6FeatureCollection(fetch);
+        const result = await Pc6MapData.loadPc6FeatureCollection(fetch, region.pc6);
         const data = result.data;
         updateLayerStatus('pc6', result.source, result.fallbackReason);
         if (result.fallbackReason) {
@@ -718,6 +725,11 @@ async function loadMap() {
     } catch (e) {
         console.error('PC6 data load failed:', e);
         updateLayerStatus('pc6', 'failed', e.message);
+    }
+    // The layers below exist for the first region only.
+    if (region.layers) {
+        setActiveMapLayer();
+        return;
     }
 
     try {
@@ -1102,6 +1114,8 @@ function updateLegend() {
 
 function updateSidePanel(prop) {
     const formatNum = (value) => Math.round(value || 0).toLocaleString('nl-NL');
+    const formatPublished = (value, unit) => (value === null || value === undefined
+        ? 'Not available' : `${formatNum(value)} ${unit}`);
     const completeness = Number(prop.datacompleetheid ?? 2);
     const completenessLabel = prop.datacompleetheid_label || 'redelijke betrouwbaarheid';
     const sourceLabel = pc6LayerSource === 'geoserver_wfs'
@@ -1109,18 +1123,18 @@ function updateSidePanel(prop) {
 
     openFeaturePanel().innerHTML = `
         <div class="pc6-header">${escapeHtml(prop.postcode6)}</div>
-        <div class="column-header">Per year (2023)</div>
+        <div class="column-header">Per year (${region.energyYear || 2023})</div>
         <div class="data-group">
             <div class="data-label">Gas</div>
-            <div class="data-value">${formatNum(prop.p6_gasm3_2023)} m³</div>
+            <div class="data-value">${formatPublished(prop.p6_gasm3_2023, 'm³')}</div>
         </div>
         <div class="data-group">
             <div class="data-label">Electricity</div>
-            <div class="data-value">${formatNum(prop.p6_kwh_2023)} kWh</div>
+            <div class="data-value">${formatPublished(prop.p6_kwh_2023, 'kWh')}</div>
         </div>
         <div class="data-group">
             <div class="data-label">PV yield</div>
-            <div class="data-value">${formatNum(prop.p6_kwh_productie_2023)} kWh</div>
+            <div class="data-value">${formatPublished(prop.p6_kwh_productie_2023, 'kWh')}</div>
         </div>
 
         <div class="feature-quality" data-level="${completeness}">
@@ -1130,8 +1144,8 @@ function updateSidePanel(prop) {
 
         <div class="pv-provenance">
             <strong>METHODOLOGY</strong><br>
-            Geometry: CBS 2021 PC6 boundaries.<br>
-            Energy: VNG (CBS) energy statistics 2023.<br>
+            Geometry: CBS ${region.pc6Year || 2021} PC6 boundaries.<br>
+            Energy: ${region.energySource || 'VNG (CBS) energy statistics 2023'}.<br>
             Source: ${sourceLabel}.
         </div>
     `;
@@ -1635,6 +1649,22 @@ document.getElementById('search-input').addEventListener('input', (event) => {
 if (window.matchMedia('(max-width: 760px)').matches) {
     document.getElementById('controls').removeAttribute('open');
 }
+function initializeRegion() {
+    const choice = document.getElementById('region-select');
+    if (!choice || typeof Regions === 'undefined') return;
+    choice.innerHTML = Object.values(Regions.REGIONS)
+        .map(({ id, title }) => `<option value="${id}">${title}</option>`).join('');
+    // A browser can restore an earlier choice after going back, so set it then too.
+    const showCurrent = () => { choice.value = region.id; };
+    window.addEventListener('pageshow', showCurrent);
+    showCurrent();
+    choice.addEventListener('change', () => { window.location.assign(Regions.REGIONS[choice.value].path); });
+    document.title = `${region.title} Urban Energy Analytics`;
+    document.querySelectorAll('input[name="layer"]').forEach((radio) => {
+        radio.parentElement.hidden = !Regions.hasLayer(region, radio.value);
+    });
+}
+initializeRegion();
 if (hasElectrificationPanel) {
     initializeElectrificationPanel(() => pc6Layer?.setStyle(style));
 }

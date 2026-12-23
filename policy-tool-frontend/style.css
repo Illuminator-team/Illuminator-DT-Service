@@ -58,6 +58,29 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 }
 #search-box { top: 16px; padding: 8px; }
 .search-flex { display: flex; gap: 6px; }
+#region-select {
+    padding: 0 6px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    font: inherit;
+    font-weight: 600;
+}
+#search-box .search-flex input { min-width: 0; }
+.radio-item[hidden] { display: none; }
+.groups { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.groups[hidden] { display: none; }
+.group-btn {
+    padding: 4px 10px;
+    border: 1px dashed var(--accent);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--accent);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+.group-btn:hover { background: var(--accent-soft); }
 #search-btn {
     padding: 0 14px;
     border: 0;
@@ -74,6 +97,20 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .radio-item:has(input:checked) { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .radio-item input { margin: 0 8px; accent-color: var(--accent); }
 .radio-item label { flex: 1; padding: 5px 0; cursor: pointer; }
+
+#funding {
+    display: flex;
+    flex: none;
+    gap: 12px;
+    padding: 10px 20px;
+    border-top: 1px solid var(--line);
+    font-size: 11px;
+    line-height: 1.4;
+}
+#funding img { flex: none; }
+#funding strong { font-size: 12px; }
+#funding p { margin: 2px 0; }
+#funding summary { cursor: pointer; }
 
 .info.legend {
     padding: 12px 14px;
@@ -255,6 +292,9 @@ input[type="text"] {
 .more { margin: 8px 0; }
 .more summary { color: var(--accent); cursor: pointer; font-size: 12px; font-weight: 600; }
 
+#electrification-open-points { font-size: 12px; line-height: 1.45; }
+#electrification-open-points summary { font-weight: 600; cursor: pointer; }
+#electrification-open-points ul { margin: 8px 0 0; padding-left: 18px; }
 .electrification-note { margin: 6px 0 12px; color: var(--ink-soft); font-size: 11px; }
 .electrification-table { width: 100%; margin: 8px 0; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
 .electrification-table th, .electrification-table td { padding: 5px 0 5px 8px; border-bottom: 1px solid var(--line); text-align: right; }

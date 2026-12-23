@@ -1,0 +1,37 @@
+# Data of an extra region
+
+Makes the postcode map and the address file of a region from open data. Used for Delft.
+
+| Source | Version used for Delft |
+|---|---|
+| Annual use and number of small connections, [Stedin](https://www.stedin.net/zakelijk/open-data/verbruiksgegevens) (CC BY 4.0 according to data.overheid.nl) | 1 January 2026 |
+| Addresses, floor area and use: BAG (PDOK) | December 2026 |
+| Postcode areas: CBS PC6 (PDOK) | 2024 |
+| Supply areas: [capacity map](https://capaciteitskaart.netbeheernederland.nl/info/algemene-info) of Netbeheer Nederland | 23 December 2026 |
+
+Run in a working folder outside the repository:
+
+```sh
+python fetch_bag.py bag.jsonl 4.315 51.955 4.400 52.035
+python make_energy_file.py bag.jsonl congestie_pc6.csv TT028_10,TT037_10,TT038_10 energy.csv Stedin=stedin.csv
+python make_pc6_map.py energy.csv delft_energy_map.geojson 4.315 51.955 4.400 52.035 congestie_pc6.csv Stedin=stedin.csv
+```
+
+The address file is input for `build_scenario_package.py` of congestion-backend; the package goes into
+the `scenario-packages` volume. The postcode map goes to `policy-tool-frontend/data/`. The field names
+end in `_2023` because the page, the layer and the builder share them with Alkmaar.
+
+**Limits**
+- Only small gas connections are known; a shared boiler usually has a large one. The gas of homes is
+  1.00 times the CBS figure of 2023 for Delft, but against CBS 2024 only 0.50 times in Voorhof and 0.63
+  times in Buitenhof. District heating does not explain the gap, because CBS counts those homes with
+  zero gas. Shared boilers probably do: in Gillisbuurt all homes are heated with gas according to CBS,
+  while a small connection there uses 136 m3 on average. The municipality confirms gas block heating
+  for Poptahof ([answers of 2021](https://www.delft.nl/sites/default/files/2021-09/Vragen-en-antwoorden-stadsgesprek-warmteplan-19-mei-2021.pdf),
+  question 12). `compare_buurten.py` makes this comparison per neighbourhood.
+- A postcode only gets values of its own operator. For Delft that is Stedin; 48 postcodes have no gas
+  value and 19 no electricity value.
+- A wide postcode range gives the same average to all its postcodes, so the map looks more precise
+  than the source is.
+- The operators publish connections per postcode or postcode range, not per building. The scripts
+  spread them over the addresses, small buildings first.

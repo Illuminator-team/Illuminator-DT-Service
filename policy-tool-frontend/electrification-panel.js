@@ -6,6 +6,8 @@ const ELECTRIFICATION_COLORS = Object.freeze({
     before: '#2a78d6', after: '#eb6834', limit: '#1c2333', gas: '#008a17', heatPump: '#6a4ce2'
 });
 const electrificationSelection = new Set();
+// An older cached page has no regions.js; it shows the first region.
+const electrificationRegion = typeof Regions === 'undefined' ? {} : Regions.current(window.location.pathname);
 let electrificationChanged = () => {};
 let electrificationChart = null;
 let electrificationResult = null;
@@ -40,6 +42,8 @@ function updateElectrificationControls() {
     document.querySelectorAll('[data-electrification-view]').forEach((button) => {
         const view = button.dataset.electrificationView;
         button.disabled = !electrificationViews.includes(view);
+        button.title = button.disabled && electrificationViews.length
+            ? `Not available for ${electrificationRegion.title} yet` : '';
         button.setAttribute('aria-pressed', String(view === electrificationView));
     });
 }
@@ -94,6 +98,32 @@ function addElectrificationPostcodes() {
     input.value = invalid.join(' ');
     electrificationElement('input-error').textContent = invalid.length
         ? `Not a postcode: ${invalid.slice(0, 8).join(', ')}` : '';
+}
+
+// Whole neighbourhoods or supply areas that can be selected at once.
+async function initializeElectrificationGroups() {
+    const box = electrificationElement('groups');
+    if (!box || !electrificationRegion.groups) return;
+    try {
+        const response = await fetch(electrificationRegion.groups);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const { groups } = await response.json();
+        groups.forEach(({ name, postcodes }) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'group-btn';
+            button.textContent = `+ ${name}`;
+            button.title = `Add all ${postcodes.length} postcodes`;
+            button.addEventListener('click', () => {
+                postcodes.forEach((postcode) => electrificationSelection.add(postcode));
+                electrificationSelectionChanged();
+            });
+            box.append(button);
+        });
+        box.hidden = false;
+    } catch (error) {
+        console.warn('Postcode groups failed to load:', error);
+    }
 }
 
 function electrificationRow(label, ...values) {
@@ -308,7 +338,8 @@ function renderElectrificationResult(result) {
     electrificationElement('stations').innerHTML = result.supply_areas
         .map((area) => electrificationAreaMarkup(area)).join('');
     electrificationElement('sources').innerHTML = `${synthetic}Model year ${escapeHtml(result.provenance.load_year)}.
-        Added load is before grid losses.${station}${limits}`;
+        Added load is before grid losses.${station}${limits}
+        ${escapeHtml(electrificationRegion.note || '')}`;
     // Keep the chosen chart when only the numbers changed.
     const choices = electrificationChartChoices(result);
     const kind = earlierChoice?.split(':')[0];
@@ -332,7 +363,8 @@ async function runElectrificationScenario() {
         const body = ElectrificationScenario.buildRequest(electrificationSelection, {
             fraction: Number(electrificationElement('fraction').value) / 100,
             cop: Number(electrificationElement('cop').value),
-            view: electrificationView
+            view: electrificationView,
+            region: electrificationRegion.scenarioRegion
         });
         const result = await ElectrificationScenario.run(fetch, body);
         if (input !== electrificationInput) return;
@@ -396,10 +428,20 @@ async function initializeElectrificationPanel(onSelectionChange) {
         });
     });
     initializeElectrificationChartDialog();
+    initializeElectrificationGroups();
+    if (electrificationRegion.openPoints) {
+        const box = electrificationElement('open-points');
+        box.querySelector('ul').innerHTML = electrificationRegion.openPoints
+            .map((point) => `<li>${escapeHtml(point)}</li>`).join('');
+        box.hidden = false;
+    }
+    if (electrificationRegion.example) electrificationElement('input').placeholder = electrificationRegion.example;
     updateElectrificationControls();
     try {
         const metadata = await ElectrificationScenario.loadMetadata(fetch);
-        electrificationViews = ElectrificationScenario.allowedViews(metadata);
+        electrificationViews = ElectrificationScenario.allowedViews(
+            metadata, electrificationRegion.scenarioRegion
+        );
     } catch (error) {
         console.warn('Electrification scenario metadata failed:', error);
     }

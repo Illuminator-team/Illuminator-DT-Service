@@ -32,14 +32,16 @@
         return { postcodes: [...new Set(found)], invalid };
     }
 
-    function allowedViews(metadata) {
-        const scenario = metadata?.electrification_scenario;
+    // `region` is null for the first region of the server.
+    function allowedViews(metadata, region = null) {
+        const all = metadata?.electrification_scenario;
+        const scenario = region ? all?.regions?.[region] : all;
         if (scenario?.status !== 'available') return [];
         const last = VIEWS.indexOf(scenario.most_detailed_view);
         return VIEWS.slice(0, last + 1);
     }
 
-    function buildRequest(postcodes, { fraction, cop, view }) {
+    function buildRequest(postcodes, { fraction, cop, view, region = null }) {
         const selected = [...new Set([...postcodes].map(normalizePostcode))].sort();
         if (!selected.length) throw new Error('Select at least one postcode.');
         if (selected.length > MAX_POSTCODES) {
@@ -48,7 +50,9 @@
         if (!(fraction >= 0 && fraction <= 1)) throw new Error('The share must be 0 to 100%.');
         if (!(cop >= 1 && cop <= 6)) throw new Error('The COP must be between 1 and 6.');
         if (!VIEWS.includes(view)) throw new Error('Unknown view.');
-        return { postcodes: selected, electrified_fraction: fraction, cop, view };
+        return {
+            postcodes: selected, electrified_fraction: fraction, cop, view, ...(region ? { region } : {})
+        };
     }
 
     function errorMessage(status, payload) {

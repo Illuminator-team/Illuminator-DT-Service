@@ -177,6 +177,24 @@ def flatten_coordinates(value):
         yield from flatten_coordinates(child)
 
 
+def check_delft(client: SmokeClient) -> None:
+    status, page, _ = client.get("/Delft/")
+    require(status == 200 and b"regions.js" in page, "/Delft/ does not serve the dashboard")
+    status, script, _ = client.get("/delft/regions.js")
+    require(status == 200 and b"delft_pc6_energy" in script, "/delft/ does not serve its files")
+    query = urllib.parse.urlencode(
+        {
+            "service": "WFS",
+            "version": "2.0.0",
+            "request": "GetFeature",
+            "typeNames": "delft_pc6_energy",
+            "resultType": "hits",
+        }
+    )
+    status, body, _ = client.get(f"/geoserver/rdp/ows?{query}")
+    require(status == 200 and b'numberMatched="1180"' in body, "The Delft PC6 layer is incomplete")
+
+
 def check_pc6_layer(client: SmokeClient) -> None:
     capabilities_query = urllib.parse.urlencode(
         {"service": "WMS", "version": "1.3.0", "request": "GetCapabilities"}
@@ -1344,7 +1362,7 @@ def check_congestion_model_api(client: SmokeClient) -> None:
         metadata.get("service") == "congestion-backend",
         "Congestion service identity drift",
     )
-    require(metadata.get("service_version") == "0.5.0", "Congestion version drift")
+    require(metadata.get("service_version") == "0.6.0", "Congestion version drift")
     require(metadata.get("contract_version") == "1.0.0", "Congestion contract drift")
     require(metadata.get("temporal_resolution") == "PT15M", "Congestion resolution drift")
     require(metadata.get("canonical_unit") == "kW", "Congestion unit drift")
@@ -1908,6 +1926,7 @@ def main() -> int:
     check_consumption_model_api(client)
     check_congestion_model_api(client)
     check_pc6_layer(client)
+    check_delft(client)
     check_grid_layers(client, args.expected_grid_data_mode)
     check_wind_layer(client)
     check_heat_layers(client, args.expected_heat_data_mode)

@@ -108,7 +108,7 @@ python tests/smoke_stack.py --base-url http://127.0.0.1 --expected-grid-data-mod
 
 Local endpoints:
 
-- dashboard: http://illuminator.localhost/dashboard/
+- dashboard: http://illuminator.localhost/dashboard/ (Alkmaar) and http://illuminator.localhost/Delft/
 - GeoServer: http://illuminator.localhost/geoserver/web/
 - PV model API: http://illuminator.localhost/models/pv/docs
 - Grid model API: http://illuminator.localhost/models/grid/docs
