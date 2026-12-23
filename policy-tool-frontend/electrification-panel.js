@@ -3,7 +3,7 @@
 // Every change recalculates the scenario shortly after the last input.
 const ELECTRIFICATION_DELAY_MS = 350;
 const ELECTRIFICATION_COLORS = Object.freeze({
-    before: '#2a78d6', after: '#eb6834', limit: '#1c2333', gas: '#008a17', heatPump: '#6a4ce2'
+    before: '#2a78d6', after: '#eb6834', limit: '#0c2340', gas: '#008a17', heatPump: '#6a4ce2'
 });
 const electrificationSelection = new Set();
 // An older cached page has no regions.js; it shows the first region.

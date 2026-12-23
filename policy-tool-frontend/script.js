@@ -212,7 +212,8 @@ function style(feature) {
         && electrificationSelection.has(
             ElectrificationScenario.normalizePostcode(feature.properties.postcode6))) {
         styleObj.weight = 3.5;
-        styleObj.color = '#5b3fd6';
+        // Cyan stands out on the red gas map, orange on the blue electricity map.
+        styleObj.color = currentMetric === 'gas' ? '#00a6d6' : '#ec6842';
         styleObj.opacity = 1;
         styleObj.fillOpacity = 0.85;
     }
