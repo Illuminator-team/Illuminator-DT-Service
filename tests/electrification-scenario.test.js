@@ -88,11 +88,13 @@ test('days stay 24 hours apart over a clock change', () => {
     assert.equal(quarters[1].x - quarters[0].x, 900000);
 });
 
-test('left out postcodes are counted by reason', () => {
+test('left out postcodes are named by reason, long lists are cut', () => {
     assert.deepEqual(scenario.excludedSummary([
         { pc6: '1811AB', reason: 'no_gas_data' }, { pc6: '1811AC', reason: 'no_gas_data' },
         { pc6: '1811AD', reason: 'no_published_supply_area' }
-    ]), ['2: gas use not published', '1: no known supply area, heat results only']);
+    ]), ['1811AB, 1811AC (gas use not published)', '1811AD (no known supply area, only in the totals)']);
+    const many = Array.from({ length: 15 }, (_, i) => ({ pc6: `18${10 + i}AB`, reason: 'no_address_data' }));
+    assert.match(scenario.excludedSummary(many)[0], /1821AB and 3 more \(not in the data\)$/);
 });
 
 test('the page has every element the panel uses and loads the files in order', () => {
@@ -162,6 +164,43 @@ test('the heating chart shows only added heat pumps, and no such line from an ol
     };
     assert.deepEqual(chart({ added_heat_pump_electricity_kwh: [0] }), [['Gas used (energy content, before boiler losses)', 1], ['Added heat pumps (electricity)', 0]]);
     assert.deepEqual(chart({}), [['Gas used (energy content, before boiler losses)', 1]]);
+});
+
+test('hours above the capacity are rounded, and a small number is never shown as zero', () => {
+    assert.deepEqual([0, 0.25, 7.4, 34.2, 1234].map(scenario.roundedHours),
+        ['0', 'less than 1', 'about 7', 'about 30', 'about 1.250']);
+});
+
+test('the waiting list comes from the capacity map, and an unknown area gives none', async () => {
+    let url;
+    const reply = (features) => async (value) => { url = String(value); return { ok: true, status: 200, json: async () => ({ features }) }; };
+    const list = await scenario.loadWaitingList(reply([{ properties: {
+        queue_withdrawal_mw: 5.2, unique_requests_withdrawal: 15, source_reference_period: '2026',
+        year_solved_withdrawal: '2030', tennet_year_solved_withdrawal: '2036'
+    } }]), 'OS OTERLEEK 10-2i');
+    assert.deepEqual(list, { mw: 5.2, requests: 15, year: '2026', solved: '2030', solvedTennet: '2036' });
+    assert.match(decodeURIComponent(url), /withdrawal_service_area_id='OS OTERLEEK 10-2i'/);
+    assert.equal(await scenario.loadWaitingList(reply([]), 'Delft 3'), null);
+});
+
+test('a selection without gas data gives a message with the postcodes, not tiles with zero', () => {
+    const { evaluate } = panelContext();
+    evaluate(`empty = ${JSON.stringify({
+        postcodes_selected: 1, postcodes_with_gas_data: 0, flagged: [], supply_areas: [],
+        excluded: [{ pc6: '1811AC', reason: 'no_address_data' }], heat: { gas_use_m3_before: 0 }
+    })}`);
+    const markup = evaluate('electrificationHeatMarkup(empty)');
+    assert.match(markup, /No result for this selection/);
+    assert.match(markup, /1811AC \(not in the data\)/);
+    assert.doesNotMatch(markup, /class="tile"/);
+});
+
+test('a card never stays silent about a waiting list that is not in the data', () => {
+    const { evaluate } = panelContext();
+    assert.match(evaluate('electrificationWaitingMarkup(null)'), /not in our data/);
+    assert.match(evaluate('electrificationWaitingMarkup({ mw: null })'), /not in our data/);
+    assert.match(evaluate('electrificationWaitingMarkup({ mw: 0 })'), /0 MW/);
+    assert.match(evaluate("electrificationWaitingMarkup({ mw: 5.2, requests: 15, year: '2026' })"), /5,2 MW, 15 requests/);
 });
 
 test('the limit badge depends on both power factors', () => {

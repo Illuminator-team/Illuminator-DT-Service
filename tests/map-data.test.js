@@ -437,6 +437,21 @@ test('partitions Heat PC6 evidence into the reference map overlays', () => {
     assert.equal(new Set(displayedIds).size, displayedIds.length);
 });
 
+test('postcodes where homes still use gas are a separate, doubtful group and are all counted', () => {
+    const feature = (homes, status) => ({ properties: { allocated_connected_dwellings_est: homes, liander_crosscheck_status: status } });
+    const features = [
+        feature(10, 'supports_low_active_gas'), feature(5, 'conflicts_active_gas_connections'),
+        feature(7, 'inconclusive_mixed_active_gas'), feature(3, null), feature(0, 'conflicts_active_gas_connections')
+    ];
+    assert.deepEqual(heatVisualization.allocationSummary(features), {
+        supports: [1, 10], conflicts: [1, 5], unclear: [2, 10], total: [4, 25]
+    });
+    assert.deepEqual(features.map(heatVisualization.pc6ViewId), [
+        'allocated_pc6_heat_consumers', 'conflicting_pc6_heat_consumers',
+        'allocated_pc6_heat_consumers', 'allocated_pc6_heat_consumers', null
+    ]);
+});
+
 test('presents Heat as one model with independently visible evidence layers', () => {
     const frontendDirectory = path.join(__dirname, '..', 'policy-tool-frontend');
     const html = fs.readFileSync(path.join(frontendDirectory, 'index.html'), 'utf8');

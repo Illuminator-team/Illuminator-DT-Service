@@ -277,8 +277,8 @@ input[type="text"] {
 
 .station header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .station h4 { margin: 0; font-size: 14px; }
-.badge { padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.badge[data-tone="good"] { background: #e3f4e6; color: #0b6b1c; }
+.badge { padding: 2px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+.badge[data-tone="neutral"] { background: #e8ebf2; color: #2f3640; }
 .badge[data-tone="warning"] { background: #fff1d6; color: #7a4b00; }
 .badge[data-tone="critical"] { background: #fde7e5; color: #a01c14; }
 .station-added { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -306,6 +306,10 @@ input[type="text"] {
 .electrification-table th:first-child { padding-left: 0; text-align: left; font-weight: 500; }
 
 /* Map layer controls, legends and feature details */
+
+.legend-note { max-width: 260px; margin-top: 6px; font-size: 11px; line-height: 1.4; }
+/* On a small screen the legend is part of the layer list. */
+.info.legend.legend-inline { display: none; }
 .grid-visibility {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -388,6 +392,7 @@ input[type="text"] {
     border: 2px solid #238b45;
     background: #2171b5;
 }
+.heat-doubtful-swatch { border-color: #cb181d; }
 
 .heat-signal-swatch {
     border: 2px dashed #737373;
@@ -689,6 +694,7 @@ input[type="text"] {
     #search-box { top: 10px; }
     #controls { top: 66px; max-height: calc(45% - 76px); }
     .info.legend { display: none; }
+    .info.legend.legend-inline { display: block; margin: 10px 0; padding: 0; background: none; box-shadow: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

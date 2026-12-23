@@ -11,9 +11,9 @@
     const VIEWS = Object.freeze(['added_load', 'metrics', 'full']);
     // Only the first two are missing from the heat totals.
     const REASONS = Object.freeze({
-        no_address_data: 'no address data',
+        no_address_data: 'not in the data',
         no_gas_data: 'gas use not published',
-        no_published_supply_area: 'no known supply area, heat results only'
+        no_published_supply_area: 'no known supply area, only in the totals'
     });
 
     function normalizePostcode(value) {
@@ -65,9 +65,30 @@
     }
 
     function excludedSummary(excluded) {
-        const counts = new Map();
-        excluded.forEach(({ reason }) => counts.set(reason, (counts.get(reason) || 0) + 1));
-        return [...counts].map(([reason, count]) => `${count}: ${REASONS[reason] || reason}`);
+        const names = new Map();
+        excluded.forEach(({ pc6, reason }) => names.set(reason, [...(names.get(reason) || []), pc6]));
+        return [...names].map(([reason, list]) => `${list.slice(0, 12).join(', ')}${
+            list.length > 12 ? ` and ${list.length - 12} more` : ''} (${REASONS[reason] || reason})`);
+    }
+
+    // The station load is modelled, so the hours are shown without false precision.
+    function roundedHours(hours) {
+        if (!(hours > 0)) return '0';
+        if (hours < 1) return 'less than 1';
+        const step = hours < 20 ? 1 : hours < 200 ? 10 : 50;
+        return `about ${(Math.round(hours / step) * step).toLocaleString('nl-NL')}`;
+    }
+
+    // The waiting list of a supply area on the capacity map; null when the map does not have the area.
+    async function loadWaitingList(fetchImpl, areaId) {
+        const filter = encodeURIComponent(`withdrawal_service_area_id='${String(areaId).replaceAll("'", "''")}'`);
+        const { features } = await requestJson(fetchImpl, '/geoserver/rdp/ows?service=WFS&version=2.0.0&request=GetFeature'
+            + `&typeNames=grid_capacity_limits&outputFormat=application%2Fjson&count=1&CQL_FILTER=${filter}`);
+        const area = features?.[0]?.properties;
+        return area ? {
+            mw: area.queue_withdrawal_mw, requests: area.unique_requests_withdrawal, year: area.source_reference_period,
+            solved: area.year_solved_withdrawal, solvedTennet: area.tennet_year_solved_withdrawal
+        } : null;
     }
 
     // Postcodes in the totals that count as zero because the data has no gas connection for them.
@@ -120,6 +141,6 @@
 
     return {
         VIEWS, normalizePostcode, parsePostcodes, allowedViews, buildRequest, errorMessage,
-        excludedSummary, noGasSummary, limitState, dailyPoints, quarterPoints, loadMetadata, run
+        excludedSummary, roundedHours, loadWaitingList, noGasSummary, limitState, dailyPoints, quarterPoints, loadMetadata, run
     };
 }));

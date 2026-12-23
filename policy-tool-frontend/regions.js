@@ -11,7 +11,13 @@
             id: 'alkmaar', title: 'Alkmaar',
             feedInNote: 'The source calls the electricity fed into the grid "production" and does not explain the figure,'
                 + ' so it is less certain.',
-            path: '/dashboard/', center: [52.632, 4.753], example: '1811AB, 1811AC',
+            path: '/dashboard/', center: [52.632, 4.753], example: '1811BB, 1822CC',
+            // All postcodes of a supply area, also outside Alkmaar (capaciteitskaart, edition of 20 September 2026).
+            areaPostcodes: Object.freeze({
+                'OS ALKMAAR 10-1i': 1265, 'OS OUDORP 10-1i': 894, 'OS OUDORP 10-2i': 564, 'OS OTERLEEK 10-2i': 731,
+                'OS OTERLEEK 10-4i': 754, 'OS WARMENHUIZEN 10-1i': 971, 'OS KROMMENIE 50-1i': 931,
+                'OS PURMEREND SCHAEPMANSTRAAT 50-1i': 1240
+            }),
             heating: 'data/alkmaar_heating.geojson', profiles: 'data/profiles/alkmaar/'
         }),
         delft: Object.freeze({
@@ -19,7 +25,7 @@
             title: 'Delft',
             path: '/Delft/',
             center: [51.99, 4.357],
-            example: '2624AA, 2625AB',
+            example: '2625AB, 2622JR',
             // The map layers and the scenario data that exist for this region.
             layers: Object.freeze(['gas', 'elec', 'heating_method', 'energy_profiles']),
             heating: 'data/delft_heating.geojson',
@@ -33,10 +39,13 @@
                 + ' (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)',
             pc6: Object.freeze({ typeName: 'delft_pc6_energy', fallback: 'data/delft_energy_map.geojson' }),
             groups: 'data/delft_groups.json',
+            pc6Coverage: 'Not all of Delft: only the 1.180 postcodes in the supply areas of the stations Delft 3, 6 and 7.',
             note: 'Sources: Stedin open data (1 January 2026, CC BY 4.0), BAG, CBS, capacity map of Netbeheer Nederland.',
             noGasNote: 'In Delft this can also mean that the gas use is unknown, so the added load can be too low.',
             // Questions about the data that are still open; shown above the results.
             openPoints: Object.freeze([
+                'The scenario and the gas and electricity maps do not cover all of Delft, only the 1.180 postcodes in the'
+                    + ' supply areas of the stations Delft 3, 6 and 7.',
                 'Voorhof: gas of homes is about 50% below CBS (2024). According to CBS, 38% of'
                     + ' the homes have a shared gas boiler (2025), which is missing here. Largest gaps: Roland'
                     + ' Holstbuurt, Aart van der Leeuwbuurt and Mythologiebuurt.',
@@ -50,7 +59,7 @@
                     + ' but the source gives connections per range and not per building, so it is not known whether'
                     + ' these postcodes use gas.',
                 '19 postcodes have no published electricity value.',
-                'The limits of the stations Delft 3, 6 and 7 are not published.'
+                'The capacity of the stations Delft 3, 6 and 7 is not published.'
             ])
         })
     });

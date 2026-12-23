@@ -131,11 +131,25 @@ function electrificationRow(label, ...values) {
     return `<tr><th scope="row">${escapeHtml(label)}</th>${cells}</tr>`;
 }
 
+// Without gas use in the data every figure would be 0, which reads as "no effect".
+const hasElectrificationResult = (result) => result.heat.gas_use_m3_before > 0;
+
+const ELECTRIFICATION_LIMITS_OF_RESULT = `<p class="electrification-warning">Transformers and cables in the neighbourhoods
+    are not assessed; they can be full earlier than the station. The heat demand follows the weather of 2023, a mild year,
+    with one fixed COP: in a cold winter the peak is higher.</p>`;
+
 function electrificationHeatMarkup(result) {
     const heat = result.heat;
     const saved = heat.gas_use_m3_before - heat.gas_use_m3_after;
     const excluded = ElectrificationScenario.excludedSummary(result.excluded);
     const noGas = ElectrificationScenario.noGasSummary(result.flagged, result.postcodes_selected);
+    const leftOut = excluded.length ? `Limited data: ${escapeHtml(excluded.join('; '))}.` : '';
+    if (!hasElectrificationResult(result)) {
+        return `<div class="card"><strong>No result for this selection</strong>
+            <p class="electrification-warning">${noGas ? `${escapeHtml(noGas)} ${escapeHtml(electrificationRegion.noGasNote || '')}`
+        : 'There is no gas use in the data for the selected postcodes.'}</p>
+            ${leftOut ? `<p class="electrification-note">${leftOut}</p>` : ''}</div>`;
+    }
     return `
         <div class="tiles">
             <div class="tile"><span>Gas saved</span>
@@ -155,15 +169,15 @@ function electrificationHeatMarkup(result) {
         </details>
         <p class="electrification-note">${electrificationNumber(result.postcodes_with_gas_data)} of
             ${electrificationNumber(result.postcodes_selected)} postcodes in the totals.
-            ${excluded.length ? `Limited data: ${escapeHtml(excluded.join('; '))}.` : ''}</p>`;
+            ${leftOut}</p>`;
 }
 
 function electrificationBadge(area) {
     const state = ElectrificationScenario.limitState(area);
     const badges = {
-        above: ['critical', '▲', 'Above limit'],
-        depends: ['warning', '◆', 'At the edge'],
-        within: ['good', '✓', 'Within limit']
+        above: ['critical', '▲', 'Modelled load above capacity'],
+        depends: ['warning', '◆', 'Around the capacity'],
+        within: ['neutral', '●', 'Modelled load below capacity']
     };
     if (!badges[state]) return '';
     const [tone, icon, text] = badges[state];
@@ -182,7 +196,7 @@ function electrificationPeakMarkup(area) {
             <b style="left:${width(area.limit.value)}"></b></div>
         <strong>${electrificationNumber(value, 1)} MW</strong>`;
     return `
-        <div class="peak-title">Highest modelled load <span>│ limit ${electrificationNumber(area.limit.value, 1)} MW</span></div>
+        <div class="peak-title">Highest modelled load <span>│ capacity ${electrificationNumber(area.limit.value, 1)} MW</span></div>
         <div class="peak">${bar('Before', before, 'before')}${bar('After', after, 'after')}</div>`;
 }
 
@@ -191,33 +205,40 @@ function electrificationCongestionMarkup(area) {
     const main = area.congestion[0];
     const tables = area.congestion.map((item) => `
         <table class="electrification-table">
-            <thead><tr><th>Limit ${electrificationNumber(item.limit_mw, 2)} MW (power factor ${electrificationNumber(item.power_factor, 2)})</th><th>Before</th><th>After</th></tr></thead>
+            <thead><tr><th>Capacity ${electrificationNumber(item.limit_mw, 1)} MW (power factor ${electrificationNumber(item.power_factor, 2)})</th><th>Before</th><th>After</th></tr></thead>
             <tbody>
-                ${electrificationRow('Hours above limit', electrificationNumber(item.before.hours, 1), electrificationNumber(item.after.hours, 1))}
-                ${electrificationRow('Energy above limit (MWh)', electrificationNumber(item.before.energy_mwh, 1), electrificationNumber(item.after.energy_mwh, 1))}
-                ${electrificationRow('Highest overload (MW)', electrificationNumber(item.before.max_overload_mw, 2), electrificationNumber(item.after.max_overload_mw, 2))}
-                ${electrificationRow('Highest overload (% of limit)', electrificationNumber(item.before.max_overload_pct_of_limit, 1), electrificationNumber(item.after.max_overload_pct_of_limit, 1))}
+                ${electrificationRow('Hours above capacity', ElectrificationScenario.roundedHours(item.before.hours), ElectrificationScenario.roundedHours(item.after.hours))}
+                ${electrificationRow('Energy above capacity (MWh)', electrificationNumber(item.before.energy_mwh), electrificationNumber(item.after.energy_mwh))}
+                ${electrificationRow('Highest overload (MW)', electrificationNumber(item.before.max_overload_mw, 1), electrificationNumber(item.after.max_overload_mw, 1))}
+                ${electrificationRow('Highest overload (% of capacity)', electrificationNumber(item.before.max_overload_pct_of_limit), electrificationNumber(item.after.max_overload_pct_of_limit))}
             </tbody>
         </table>`).join('');
     return `
-        <div class="station-hours"><span>Hours above limit per year</span>
-            <strong>${electrificationNumber(main.before.hours, 1)} → ${electrificationNumber(main.after.hours, 1)}</strong></div>
+        <div class="station-hours"><span>Hours above capacity per year, modelled</span>
+            <strong>${ElectrificationScenario.roundedHours(main.before.hours)} → ${ElectrificationScenario.roundedHours(main.after.hours)}</strong></div>
+        <p class="electrification-note">${main.before.hours > 0 ? 'This station is above its capacity in the model before any change. ' : ''}A
+            small difference in the modelled load can change these hours a lot.</p>
         <details class="more"><summary>All congestion figures</summary>${tables}</details>`;
 }
 
 function electrificationAreaMarkup(area) {
     const share = area.added_peak_pct_of_limit === null
-        ? '' : `<small>${electrificationNumber(area.added_peak_pct_of_limit, 2)}% of the limit</small>`;
+        ? '' : `<small>${area.added_peak_pct_of_limit > 0 && area.added_peak_pct_of_limit < 1 ? 'less than 1'
+            : electrificationNumber(area.added_peak_pct_of_limit)}% of the capacity</small>`;
     const limit = area.limit
-        ? `Limit ${electrificationNumber(area.limit.value, 1)} MW at power factor 1 (${escapeHtml(area.limit.year)})`
-        : 'Limit not published';
+        ? `Published capacity ${electrificationNumber(area.limit.value, 1)} MW at power factor 1 (${escapeHtml(area.limit.year)})`
+        : 'Capacity not published';
+    const total = electrificationRegion.areaPostcodes?.[area.supply_area_id];
     const missing = area.station_status === 'no_station_series'
         ? '<p class="electrification-note">Heat results only: there is no modelled station load for this supply area.</p>' : '';
     return `
         <section class="station">
             <header><h4>${escapeHtml(area.supply_area_id)}</h4>${electrificationBadge(area)}</header>
-            <p class="electrification-note">${electrificationNumber(area.postcodes_included)} of
-                ${electrificationNumber(area.postcodes_in_area)} postcodes. ${limit}.</p>
+            <p class="electrification-note">${electrificationNumber(area.postcodes_included)} selected of
+                ${electrificationNumber(area.postcodes_in_area)} postcodes in ${escapeHtml(electrificationRegion.title || 'this region')}.
+                ${total > area.postcodes_in_area ? `The whole supply area has ${electrificationNumber(total)} postcodes. New heat
+                pumps in the other municipalities are not included.` : ''} ${limit}.</p>
+            <div data-waiting-list="${escapeHtml(area.supply_area_id)}"></div>
             <div class="station-added">
                 <div><span>Added peak</span><strong>${electrificationNumber(area.added_peak_kw)} kW</strong>${share}</div>
                 <div><span>Added electricity</span><strong>${electrificationNumber(area.added_electricity_kwh / 1000)} MWh</strong><small>per year</small></div>
@@ -226,6 +247,37 @@ function electrificationAreaMarkup(area) {
         ? ' The highest station load can rise by less, because the two peaks can fall at different moments.' : ''}</p>` : ''}
             ${electrificationPeakMarkup(area)}${missing}${electrificationCongestionMarkup(area)}
         </section>`;
+}
+
+const electrificationWaitingLists = new Map();
+function electrificationWaitingMarkup(list) {
+    // Silence would read as "no waiting list".
+    if (list?.mw == null) {
+        return `<p class="electrification-note">The waiting list of this station is not in our data. There can be one.</p>`;
+    }
+    if (list.mw === 0) return '<p class="electrification-note">Waiting list for more electricity use: 0 MW.</p>';
+    return `<p class="electrification-warning">Waiting list for more electricity use:
+        ${electrificationNumber(list.mw, 1)} MW, ${electrificationNumber(list.requests)} requests (${escapeHtml(list.year)}).
+        Expected to be solved in ${escapeHtml(list.solved || 'an unknown year')} by the grid operator and
+        ${escapeHtml(list.solvedTennet || 'an unknown year')} by TenneT. A load below the capacity does not mean that there is
+        room for new connections.</p>`;
+}
+
+// The waiting list comes from the capacity map layer, so the card and the layer always agree.
+function showElectrificationWaitingLists() {
+    document.querySelectorAll('[data-waiting-list]').forEach(async (box) => {
+        const id = box.dataset.waitingList;
+        if (!electrificationWaitingLists.has(id)) {
+            electrificationWaitingLists.set(id, ElectrificationScenario.loadWaitingList(fetch, id));
+        }
+        try {
+            box.innerHTML = electrificationWaitingMarkup(await electrificationWaitingLists.get(id));
+        } catch (error) {
+            console.warn('Waiting list failed to load:', error);
+            electrificationWaitingLists.delete(id);
+            box.innerHTML = '<p class="electrification-note">The waiting list of this station could not be loaded.</p>';
+        }
+    });
 }
 
 function electrificationChartChoices(result) {
@@ -272,7 +324,7 @@ function electrificationChartData(result, choice) {
     if (area.limit) {
         const ends = [before[0].x, before[before.length - 1].x];
         datasets.push(line(
-            'Limit at power factor 1', ends.map((x) => ({ x, y: area.limit.value })),
+            'Published capacity at power factor 1', ends.map((x) => ({ x, y: area.limit.value })),
             ELECTRIFICATION_COLORS.limit, { borderDash: [6, 4], borderWidth: 1.5 }
         ));
     }
@@ -334,14 +386,18 @@ function renderElectrificationResult(result) {
     const synthetic = result.provenance.synthetic ? 'INVENTED TEST DATA. ' : '';
     const station = result.view === 'added_load' ? ''
         : ' Station load is modelled by the Illuminator project from its consumption, solar and wind models,'
-            + ' not measured, and includes grid losses. An area can be above its limit before any change.'
-            + ' "At the edge" means that the result depends on the assumed power factor.';
+            + ' not measured, and includes grid losses. An area can be above its capacity before any change.'
+            + ' "Around the capacity" means that the result depends on the assumed power factor.';
     const limitSources = [...new Set(result.supply_areas.filter((area) => area.limit)
         .map((area) => area.limit.source))];
-    const limits = limitSources.length ? ` Limits: ${escapeHtml(limitSources.join(', '))}.` : '';
+    const limits = limitSources.length ? ` Capacity: ${escapeHtml(limitSources.join(', '))}.` : '';
     electrificationElement('summary').innerHTML = electrificationHeatMarkup(result);
-    electrificationElement('stations').innerHTML = result.supply_areas
-        .map((area) => electrificationAreaMarkup(area)).join('');
+    const complete = hasElectrificationResult(result);
+    electrificationElement('chart-card').hidden = !complete;
+    electrificationElement('sources').hidden = !complete;
+    electrificationElement('stations').innerHTML = complete
+        ? ELECTRIFICATION_LIMITS_OF_RESULT + result.supply_areas.map((area) => electrificationAreaMarkup(area)).join('') : '';
+    showElectrificationWaitingLists();
     electrificationElement('sources').innerHTML = `${synthetic}Model year ${escapeHtml(result.provenance.load_year)}.
         Added load is before grid losses.${station}${limits}
         ${escapeHtml(electrificationRegion.note || '')}`;
@@ -357,7 +413,7 @@ function renderElectrificationResult(result) {
     select.value = choices.some(({ value }) => value === wanted) ? wanted : choices[0].value;
     electrificationElement('output').hidden = false;
     electrificationElement('output').dataset.state = 'current';
-    renderElectrificationChart();
+    if (complete) renderElectrificationChart();
 }
 
 async function runElectrificationScenario() {
