@@ -83,8 +83,9 @@ python make_large_users.py profiles/alkmaar/index.json verbruiksdata-kv-2026.csv
 ```
 
 - The two Liander files are the open data of small connections, standard annual use on 1 January 2026. The zip is
-  the CBS key of postcodes and house numbers of 2025. `congestie_pc6.csv` is the capacity map.
+  the CBS key of postcodes and house numbers of 2025. `congestie_pc6.csv` is the capacity map,
+  downloaded on 23 December 2026. The grid layer and the scenario still use the edition of 20 September.
 - Check: in neighbourhoods with only homes almost nothing is left, for use and for feed-in.
-- A rest below 10% of the small connections or below 100 MWh is written as 0 and shown as "little or none".
+- A rest below 15% of the small connections or below 100 MWh is written as 0 and shown as "little or none".
 - `alkmaar_large_sites.json` is collected by hand from public sources, with a source per place. It is not complete.
   The transformer rooms come from the station function in the open grid data of Liander.

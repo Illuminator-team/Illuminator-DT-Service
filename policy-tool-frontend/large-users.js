@@ -17,8 +17,9 @@
     const NONE_COLOR = '#f7f8fa';
     const NO_DATA_COLOR = '#c3c8d2';
     const SITE_COLORS = Object.freeze({ use: '#8a1c7c', generation: '#ec6842' });
-    // A station counts as likely when at least this share of the postcodes belongs to it.
+    // A station counts as likely when at least this share of the postcodes belongs to it, and not on a few postcodes.
     const LIKELY_SHARE = 0.9;
+    const LEAST_POSTCODES = 5;
 
     function color(kwh) {
         if (!Number.isFinite(kwh)) return NO_DATA_COLOR;
@@ -41,8 +42,8 @@
     function stations(postcodes) {
         const areas = Object.entries(postcodes).filter(([name]) => name).sort((a, b) => b[1] - a[1]);
         const total = Object.values(postcodes).reduce((sum, count) => sum + count, 0);
-        const likely = areas.length && areas[0][1] >= LIKELY_SHARE * total ? areas[0][0] : null;
-        return { areas, total, unknown: postcodes[''] ?? 0, likely };
+        const likely = total >= LEAST_POSTCODES && areas.length && areas[0][1] >= LIKELY_SHARE * total ? areas[0][0] : null;
+        return { areas, total, unknown: postcodes[''] ?? 0, likely, tooFew: total < LEAST_POSTCODES };
     }
 
     // The sum per likely station, the largest first, and the part that cannot be given to one station.

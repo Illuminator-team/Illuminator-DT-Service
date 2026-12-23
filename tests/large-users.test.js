@@ -20,6 +20,7 @@ test('a station is only likely when it has nearly all postcodes', () => {
     assert.equal(Large.stations({ A: 6, B: 4, '': 1 }).likely, null);
     assert.equal(Large.stations({ '': 3 }).likely, null);
     assert.equal(Large.stations({ '': 3 }).unknown, 3);
+    assert.equal(Large.stations({ A: 4 }).likely, null);
 });
 
 test('the sum per station leaves out what cannot be given to one station', () => {
@@ -41,8 +42,13 @@ test('the Alkmaar file fits the neighbourhoods and the energy profiles', () => {
             else assert.ok(data[large] >= 0 && data[large] <= totals[code][all], `${code} ${large}`);
         }
     }
+    // The neighbourhood with the most large use, and its points, belong to one station.
+    const boekelermeer = Large.stations(neighbourhoods.BU03610308.postcodes).likely;
+    assert.equal(boekelermeer, 'OS HEILOO 10-1i');
+    assert.deepEqual([...new Set(sites.filter(({ postcode }) => ['1812RC', '1812RN', '1812LV'].includes(postcode))
+        .map(({ station }) => station))], [boekelermeer]);
     for (const site of sites) {
         assert.ok(Large.SITE_COLORS[site.kind] && site.source && site.lat > 52.5 && site.lat < 52.75, site.name);
-        assert.equal(site.station === null, site.station_status === 'unknown', site.name);
+        assert.match(site.postcode, /^\d{4}[A-Z]{2}$/);
     }
 });

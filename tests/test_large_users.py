@@ -20,7 +20,8 @@ class LargeUsersTest(unittest.TestCase):  # noqa: D101
 
     def test_a_small_rest_is_none_and_an_unpublished_total_stays_unknown(self):
         self.assertEqual(large(5_000_000, 1_000_000), 4_000_000)
-        self.assertEqual(large(10_500_000, 10_000_000), 0)
+        self.assertEqual(large(11_400_000, 10_000_000), 0)
+        self.assertEqual(large(11_600_000, 10_000_000), 1_600_000)
         self.assertEqual(large(150_000, 100_000), 0)
         self.assertEqual(large(900_000, 1_000_000), 0)
         self.assertIsNone(large(None, 1_000_000))

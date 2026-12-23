@@ -5,9 +5,8 @@
   "lon": 4.76156,
   "lat": 52.61,
   "what": "Burns waste and biomass; also feeds the heat network",
-  "power": "71.2 MW electric",
-  "station": null,
-  "station_status": "unknown",
+  "power": "About 70 MW electric",
+  "postcode": "1812RD",
   "source": "PBL, decarbonisation options for the Dutch waste incineration industry, 2022"
  },
  {
@@ -17,8 +16,7 @@
   "lat": 52.593,
   "what": "Wind turbine",
   "power": "2.05 MW",
-  "station": "OS OUDORP 10-1i",
-  "station_status": "postcode",
+  "postcode": "1812RC",
   "source": "RIVM wind turbine register, January 2026"
  },
  {
@@ -28,8 +26,7 @@
   "lat": 52.5959,
   "what": "Wind turbine",
   "power": "2.3 MW",
-  "station": "OS OUDORP 10-1i",
-  "station_status": "postcode",
+  "postcode": "1812RC",
   "source": "RIVM wind turbine register, January 2026"
  },
  {
@@ -39,8 +36,7 @@
   "lat": 52.6023,
   "what": "Wind turbine",
   "power": "2.3 MW",
-  "station": "OS OUDORP 10-1i",
-  "station_status": "postcode",
+  "postcode": "1812RC",
   "source": "RIVM wind turbine register, January 2026"
  },
  {
@@ -50,8 +46,7 @@
   "lat": 52.6052,
   "what": "Wind turbine",
   "power": "2.3 MW",
-  "station": "OS OUDORP 10-1i",
-  "station_status": "postcode",
+  "postcode": "1812RN",
   "source": "RIVM wind turbine register, January 2026"
  },
  {
@@ -61,8 +56,7 @@
   "lat": 52.5979,
   "what": "Solar park on a former landfill",
   "power": "2.38 MWp",
-  "station": "OS OUDORP 10-1i",
-  "station_status": "postcode",
+  "postcode": "1812LV",
   "source": "OpenStreetMap contributors; RVO, SDE projects, July 2026"
  },
  {
@@ -72,8 +66,7 @@
   "lat": 52.64263,
   "what": "Solar park; the point is at the address, not at the panels",
   "power": "At least 1 MWp, exact power not published",
-  "station": "OS ALKMAAR 10-1i",
-  "station_status": "postcode",
+  "postcode": "1817ET",
   "source": "RVO, SDE projects, July 2026"
  },
  {
@@ -83,8 +76,7 @@
   "lat": 52.63326,
   "what": "Solar field; the point is at the address, not at the panels",
   "power": "Less than 1 MWp, exact power not published",
-  "station": "OS ALKMAAR 10-1i",
-  "station_status": "postcode",
+  "postcode": "1816MH",
   "source": "RVO, SDE projects, July 2026"
  },
  {
@@ -94,8 +86,7 @@
   "lat": 52.6281,
   "what": "Hospital",
   "power": "Not published",
-  "station": "OS ALKMAAR 10-1i",
-  "station_status": "postcode",
+  "postcode": "1815JD",
   "source": "Public address"
  },
  {
@@ -105,8 +96,7 @@
   "lat": 52.63294,
   "what": "The grid operator lists this room as being for one large customer. Who it is and how much is used is not published",
   "power": "Not published",
-  "station": "OS OTERLEEK 10-4i",
-  "station_status": "postcode",
+  "postcode": "1842EJ",
   "source": "Liander open data (electricity grid), August 2026"
  },
  {
@@ -116,8 +106,7 @@
   "lat": 52.62949,
   "what": "The grid operator lists this room as being for one large customer. Who it is and how much is used is not published",
   "power": "Not published",
-  "station": "OS OTERLEEK 10-2i",
-  "station_status": "postcode",
+  "postcode": "1842EE",
   "source": "Liander open data (electricity grid), August 2026"
  },
  {
@@ -127,8 +116,7 @@
   "lat": 52.64465,
   "what": "The grid operator lists this room as being for one large customer. Who it is and how much is used is not published",
   "power": "Not published",
-  "station": "OS ALKMAAR 10-1i",
-  "station_status": "postcode",
+  "postcode": "1817MR",
   "source": "Liander open data (electricity grid), August 2026"
  },
  {
@@ -138,8 +126,7 @@
   "lat": 52.60224,
   "what": "The grid operator lists this room as being for one large customer. Who it is and how much is used is not published",
   "power": "Not published",
-  "station": "OS OUDORP 10-1i",
-  "station_status": "postcode",
+  "postcode": "1847LH",
   "source": "Liander open data (electricity grid), August 2026"
  },
  {
@@ -149,8 +136,7 @@
   "lat": 52.59649,
   "what": "The grid operator lists this room as being for one large customer. Who it is and how much is used is not published",
   "power": "Not published",
-  "station": "OS OUDORP 10-1i",
-  "station_status": "postcode",
+  "postcode": "1812RC",
   "source": "Liander open data (electricity grid), August 2026"
  },
  {
@@ -160,8 +146,7 @@
   "lat": 52.63206,
   "what": "The grid operator lists this room as being for a large customer and for the public grid. Who it is and how much is used is not published",
   "power": "Not published",
-  "station": "OS OUDORP 10-2i",
-  "station_status": "postcode",
+  "postcode": "1811KR",
   "source": "Liander open data (electricity grid), August 2026"
  },
  {
@@ -171,8 +156,7 @@
   "lat": 52.63669,
   "what": "The grid operator lists this room as being for a large customer and for the public grid. Who it is and how much is used is not published",
   "power": "Not published",
-  "station": "OS ALKMAAR 10-1i",
-  "station_status": "postcode",
+  "postcode": "1815AB",
   "source": "Liander open data (electricity grid), August 2026"
  },
  {
@@ -182,8 +166,7 @@
   "lat": 52.62605,
   "what": "The grid operator lists this room as being for a large customer and for the public grid. Who it is and how much is used is not published",
   "power": "Not published",
-  "station": "OS OUDORP 10-1i",
-  "station_status": "postcode",
+  "postcode": "1821BK",
   "source": "Liander open data (electricity grid), August 2026"
  }
 ]

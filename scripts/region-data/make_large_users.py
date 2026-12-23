@@ -6,7 +6,7 @@ PROFILES_INDEX.json  yearly figures of all connections together; make_profiles.p
 USE.csv, FEED_IN.csv Liander open data of small connections (verbruiksdata-kv, terugleverdata-kv).
 KEYS.zip             CBS postcode, house number and neighbourhood of the same year as the borders.
 AREAS.csv            capacity map: the supply area of each postcode.
-SITES.json           known locations, collected by hand; copied to the output.
+SITES.json           known locations, collected by hand; the output adds the station of their postcode.
 
 Large = all connections together minus the small connections. The small ones are published per range of
 postcodes; a range is spread over its neighbourhoods by the number of addresses. A rest that is small next to
@@ -16,7 +16,8 @@ import collections, csv, io, json, sys, zipfile
 from pathlib import Path
 
 # The rest is only a figure when it is above both: a part of the small connections, and an amount in kWh.
-LEAST = (0.10, 100_000)
+# In neighbourhoods with only homes the rest runs from 3% to 14%.
+LEAST = (0.15, 100_000)
 
 
 def number(postcode):
@@ -92,7 +93,8 @@ def main(index, use, feed_in, keys, areas, sites, out):
         }
         for code, total in totals.items()
     }  # fmt: skip
-    Path(out).write_text(json.dumps({"neighbourhoods": result, "sites": json.loads(Path(sites).read_text())}, indent=1, ensure_ascii=False) + "\n")
+    places_known = [{**site, "station": area_of.get(site["postcode"])} for site in json.loads(Path(sites).read_text())]
+    Path(out).write_text(json.dumps({"neighbourhoods": result, "sites": places_known}, indent=1, ensure_ascii=False) + "\n")
     print(out, len(result), "neighbourhoods,", {key: round(sum(v[key] or 0 for v in result.values()) / 1e6, 1) for key in ("large_use_kwh", "small_use_kwh", "large_feed_in_kwh", "small_feed_in_kwh")}, "GWh")
 
 
