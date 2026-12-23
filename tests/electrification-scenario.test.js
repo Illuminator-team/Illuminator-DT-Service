@@ -144,6 +144,16 @@ test('an answer for an earlier selection is dropped', async () => {
     assert.equal(evaluate('shown.join()'), 'new');
 });
 
+test('the heating chart shows only added heat pumps, and no such line from an older server', () => {
+    const { evaluate } = panelContext();
+    const chart = (daily) => {
+        evaluate(`daily = ${JSON.stringify({ start_date: '2023-01-01', gas_input_kwh: [1000], heat_pump_electricity_kwh: [5000], ...daily })}`);
+        return JSON.parse(evaluate("JSON.stringify(electrificationChartData({ daily }, 'heat').datasets.map(({ label, data }) => [label, data[0].y]))"));
+    };
+    assert.deepEqual(chart({ added_heat_pump_electricity_kwh: [0] }), [['Gas', 1], ['Added heat pumps (electricity)', 0]]);
+    assert.deepEqual(chart({}), [['Gas', 1]]);
+});
+
 test('the limit badge depends on both power factors', () => {
     const area = (...hours) => ({ congestion: hours.map((value) => ({ after: { hours: value } })) });
     assert.equal(scenario.limitState(area(0, 0)), 'within');

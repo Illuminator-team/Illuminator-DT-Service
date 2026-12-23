@@ -240,14 +240,15 @@ function electrificationChartData(result, choice) {
         label, data, borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: 0, ...extra
     });
     if (choice === 'heat') {
-        const { start_date: start, gas_input_kwh: gas, heat_pump_electricity_kwh: pump } = result.daily;
+        // `pump` only covers the heat moved from gas; a server before 0.7.0 does not send it.
+        const { start_date: start, gas_input_kwh: gas, added_heat_pump_electricity_kwh: pump } = result.daily;
         const mwh = (values) => values.map((value) => value / 1000);
         return {
             unit: 'MWh per day',
             timeUnit: 'month',
             datasets: [
                 line('Gas', ElectrificationScenario.dailyPoints(start, mwh(gas)), ELECTRIFICATION_COLORS.gas),
-                line('Heat pumps, including existing non-gas heating', ElectrificationScenario.dailyPoints(start, mwh(pump)), ELECTRIFICATION_COLORS.heatPump)
+                ...(pump ? [line('Added heat pumps (electricity)', ElectrificationScenario.dailyPoints(start, mwh(pump)), ELECTRIFICATION_COLORS.heatPump)] : [])
             ]
         };
     }
