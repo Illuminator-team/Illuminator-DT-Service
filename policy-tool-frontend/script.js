@@ -1748,7 +1748,9 @@ function updateGridCapacitySidePanel(prop) {
         <div class="pv-provenance">
             <strong>CAPACITY MAP OF THE GRID OPERATORS</strong><br>
             Grid operator: ${escapeHtml(prop.rnb || 'unknown')}<br>
-            Year: ${escapeHtml(prop.source_reference_period || '?')}<br>
+            Year: ${escapeHtml(prop.source_reference_period || '?')}${prop.source_retrieved_at
+        ? `, read on ${escapeHtml(new Date(prop.source_retrieved_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }))}` : ''}<br>
+            ${escapeHtml(region.mapNote || '')}<br>
             ${congestionLink}
             Grid data: ${escapeHtml(prop.grid_data_version)}<br>
             <a href="/models/grid/metadata" target="_blank" rel="noopener">Model metadata</a>

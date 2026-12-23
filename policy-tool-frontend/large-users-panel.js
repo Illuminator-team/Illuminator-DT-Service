@@ -1,6 +1,6 @@
 // The map layer and the details of large use and large generation. Loaded before script.js.
-const LARGE_EDITION = `Capacity map of Netbeheer Nederland, edition of 23 December 2026. The electricity grid layer and the scenario
-    still use the edition of 20 September 2026. The largest difference: nearly all of Boekelermeer-Zuid and most of Boekelermeer-Noord now belong to OS HEILOO 10-1i,
+const LARGE_EDITION = `Capacity map of Netbeheer Nederland, edition of 23 December 2026. The electricity grid layer uses the same map; the
+    scenario still uses the edition of 20 September 2026. The largest difference: nearly all of Boekelermeer-Zuid and most of Boekelermeer-Noord now belong to OS HEILOO 10-1i,
     before to the stations of Oudorp.`;
 // What the figures of a neighbourhood do not show.
 const LARGE_NOTES = Object.freeze({

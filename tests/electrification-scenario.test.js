@@ -319,3 +319,18 @@ test('the note under the table explains the hours and names the winter of the st
         }
     }
 });
+
+test('only the station with an outdated supply area has a note, with a warning where its load is shown', () => {
+    const { REGIONS } = require('../policy-tool-frontend/regions.js');
+    const { evaluate } = panelContext();
+    evaluate(`electrificationRegion.stationNotes = ${JSON.stringify(REGIONS.alkmaar.stationNotes)};
+        electrificationCongestionMarkup = electrificationPeakMarkup = electrificationWintersMarkup = electrificationBadge = () => '';`);
+    const markup = (id, congestion) => evaluate(`electrificationAreaMarkup(${JSON.stringify({
+        supply_area_id: id, added_peak_pct_of_limit: null, added_peak_kw: 0, added_electricity_kwh: 0,
+        postcodes_included: 1, postcodes_in_area: 1, limit: null, station_status: 'available', series: null, congestion
+    })})`).replace(/\s+/g, ' ');
+    assert.match(markup('OS OUDORP 10-1i', [{}]), /OS HEILOO 10-1i.*Do not rely on them/);
+    assert.match(markup('OS OUDORP 10-1i', null), /OS HEILOO 10-1i/);
+    assert.doesNotMatch(markup('OS OUDORP 10-1i', null), /Do not rely/);
+    assert.doesNotMatch(markup('OS ALKMAAR 10-1i', [{}]), /HEILOO/);
+});
