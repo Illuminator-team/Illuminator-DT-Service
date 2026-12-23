@@ -466,6 +466,7 @@ input[type="text"] {
     background: #7f8c8d;
 }
 
+.layer-source-row:has([data-state="published_file"]) .source-indicator,
 .layer-source-row:has([data-state="geoserver_wfs"]) .source-indicator {
     background: #16845b;
 }
@@ -610,6 +611,7 @@ input[type="text"] {
     grid-template-columns: minmax(0, 1fr);
 }
 
+.method-swatch { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
 .info.legend i.point-legend {
     border-radius: 50%;
 }

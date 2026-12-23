@@ -35,3 +35,13 @@ end in `_2023` because the page, the layer and the builder share them with Alkma
   than the source is.
 - The operators publish connections per postcode or postcode range, not per building. The scripts
   spread them over the addresses, small buildings first.
+
+## Current heating method
+
+`make_heating_map.py` makes `data/<region>_heating.geojson` from the CBS table "Hoofdverwarmingsinstallaties
+woningen, 2025" and the CBS neighbourhood borders of 2025:
+
+```sh
+python make_heating_map.py cbs.xlsx GM0503 delft_heating.geojson 4.30 51.95 4.42 52.04
+python make_heating_map.py cbs.xlsx GM0361 alkmaar_heating.geojson 4.65 52.50 4.95 52.72
+```

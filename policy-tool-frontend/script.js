@@ -32,6 +32,9 @@ const heatMapLayers = {};
 const heatFeatureCollections = {};
 let heatHasFit = false;
 let currentMetric = 'gas';
+let heatingMethodLayer = null;
+let heatingMethodLoading = false;
+let heatingMethodFailed = false;
 let pc6LayerSource = 'loading';
 let pvLayerSource = 'loading';
 const gridLayerSources = {
@@ -376,6 +379,8 @@ function renderLayerStatus(source, fallbackReason = null) {
         ? 'Live GeoServer WFS'
         : source === 'partial'
             ? 'Some sublayers unavailable'
+            : source === 'published_file'
+                ? 'Published figures, 2025'
             : source === 'static_geojson'
                 ? 'Static fallback active'
                 : source === 'failed'
@@ -451,6 +456,7 @@ function refreshLayerStatus() {
         ev_chargers: evChargersLayerSource,
         consumption_areas: consumptionAreasLayerSource,
         public_wind_turbines: windTurbinesLayerSource,
+        heating_method: heatingMethodLayer ? 'published_file' : heatingMethodFailed ? 'failed' : 'loading',
         heat_network: getHeatNetworkSource(),
         ...heatLayerSources
     };
@@ -625,7 +631,8 @@ function setActiveMapLayer(fitActive = false) {
         pv_capacity: pvLayer,
         ev_chargers: evChargersLayer,
         consumption_areas: consumptionAreasLayer,
-        public_wind_turbines: windTurbinesLayer
+        public_wind_turbines: windTurbinesLayer,
+        heating_method: heatingMethodLayer
     };
     const activeLayerName = ['gas', 'elec'].includes(currentMetric) ? 'pc6' : currentMetric;
     Object.entries(independentLayers).forEach(([layerName, layer]) => {
@@ -650,6 +657,64 @@ function setActiveMapLayer(fitActive = false) {
     refreshLayerStatus();
     updateLayerQualitySummary();
     updateLegend();
+}
+
+function heatingMethodStyle(feature) {
+    const method = HeatingMethod.mainMethod(feature.properties);
+    return {
+        fillColor: method ? method.color : HeatingMethod.NO_DATA_COLOR,
+        weight: 1, color: '#fff', opacity: 1, fillOpacity: method ? 0.72 : 0.45
+    };
+}
+
+// Loaded when the layer is first chosen.
+async function ensureHeatingMethodLayer() {
+    if (heatingMethodLayer || heatingMethodLoading) return;
+    heatingMethodLoading = true;
+    heatingMethodFailed = false;
+    try {
+        const response = await fetch(region.heating);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        heatingMethodLayer = L.geoJSON(await response.json(), {
+            style: heatingMethodStyle,
+            onEachFeature: (feature, layer) => {
+                layer.bindTooltip(escapeHtml(feature.properties.buurt_name), { sticky: true });
+                layer.on({
+                    mouseover: (e) => e.target.setStyle({ weight: 2, color: '#2f3640' }),
+                    mouseout: (e) => heatingMethodLayer.resetStyle(e.target),
+                    click: () => updateHeatingMethodSidePanel(feature.properties)
+                });
+            }
+        });
+    } catch (e) {
+        console.error('Heating method data load failed:', e);
+        heatingMethodFailed = true;
+    } finally {
+        heatingMethodLoading = false;
+    }
+    if (currentMetric === 'heating_method') setActiveMapLayer();
+}
+
+function updateHeatingMethodSidePanel(prop) {
+    const rows = [...HeatingMethod.METHODS, { id: 'unknown', label: 'Unknown', color: HeatingMethod.NO_DATA_COLOR }];
+    openFeaturePanel().innerHTML = `
+        <div class="pc6-header">${escapeHtml(prop.buurt_name)}</div>
+        <div class="feature-identifier">${escapeHtml(prop.buurt_code)}</div>
+        <div class="column-header">Homes by main heating (2025)</div>
+        ${rows.map(({ id, label, color }) => `
+        <div class="data-group">
+            <div class="data-label"><i class="method-swatch" style="background:${color}"></i>${escapeHtml(label)}</div>
+            <div class="data-value">${HeatingMethod.formatShare(prop[id])}</div>
+        </div>`).join('')}
+        <div class="pv-provenance">
+            <strong>METHODOLOGY</strong><br>
+            CBS derives the heating from energy deliveries, energy labels, subsidies and heat deliveries, so it is an
+            estimate. Shares are rounded. CBS does not publish neighbourhoods with fewer than 100 homes or less than
+            3% district heating.<br>
+            Source: <a href="https://www.cbs.nl/nl-nl/maatwerk/2026/30/hoofdverwarmingsinstallaties-woningen-2025"
+            target="_blank" rel="noopener">CBS, main heating installations of homes, 2025</a>.
+        </div>
+    `;
 }
 
 function createHeatMapLayer(layerId, featureCollection) {
@@ -1009,6 +1074,12 @@ function updateLegend() {
 
     legend.onAdd = function () {
         const div = L.DomUtil.create('div', 'info legend');
+        if (currentMetric === 'heating_method') {
+            div.innerHTML = '<div class="legend-title">MAIN HEATING OF MOST HOMES</div>'
+                + [...HeatingMethod.METHODS, { label: 'Not available', color: HeatingMethod.NO_DATA_COLOR }]
+                    .map(({ label, color }) => `<i style="background:${color}"></i> ${label}<br>`).join('');
+            return div;
+        }
         if (currentMetric === 'grid_network') {
             div.innerHTML = '<div class="legend-title">ELECTRICITY GRID</div>';
             const entries = [
@@ -1107,6 +1178,8 @@ function updateLegend() {
             const color = isPvCapacity ? getPvColor(g + 1) : getColor(g + 1, currentMetric);
             div.innerHTML += `<i style="background:${color}"></i> ${g}${grades[i+1] ? '&ndash;'+grades[i+1] : '+'}<br>`;
         });
+        const missing = !isPvCapacity && pc6Layer?.getLayers().some((l) => pc6Value(l.feature.properties) === null);
+        if (missing) div.innerHTML += '<i style="background:#c3c8d2"></i> Not available<br>';
         return div;
     };
     legend.addTo(map);
@@ -1618,6 +1691,7 @@ document.querySelectorAll('input[name="layer"]').forEach(radio => {
         currentMetric = e.target.value;
         setActiveMapLayer(true);
         if (currentMetric === 'grid_network') showGridCapacityWhenLoaded();
+        if (currentMetric === 'heating_method') ensureHeatingMethodLayer();
     });
 });
 
