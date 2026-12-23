@@ -6,7 +6,7 @@
     <title>Alkmaar Urban Energy Analytics</title>
     
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="style.css?v=b7941f58" />
+    <link rel="stylesheet" href="style.css?v=8efccb34" />
 </head>
 <body>
 
@@ -188,7 +188,7 @@
             <div id="electrification-groups" class="groups" role="group" aria-label="Add a whole area" hidden></div>
             <div id="electrification-chips" class="chips"></div>
             <form id="electrification-form" class="add-form">
-                <input type="text" id="electrification-input" placeholder="1811AB, 1811AC" aria-label="Postcodes to add" autocomplete="off">
+                <input type="text" id="electrification-input" placeholder="1811BB, 1822CC" aria-label="Postcodes to add" autocomplete="off">
                 <button type="submit" class="secondary-btn">Add</button>
             </form>
             <p id="electrification-input-error" class="tool-status" data-state="error" aria-live="polite"></p>
@@ -225,7 +225,7 @@
 
         <div id="electrification-output" hidden>
             <div id="electrification-summary"></div>
-            <div class="card">
+            <div id="electrification-chart-card" class="card">
                 <div class="chart-bar">
                     <select id="electrification-chart-select" aria-label="Chart"></select>
                     <button type="button" id="electrification-enlarge" class="secondary-btn" aria-label="Enlarge chart" title="Enlarge chart">⤢</button>
@@ -266,14 +266,14 @@
 </dialog>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="regions.js?v=0af23482"></script>
+    <script src="regions.js?v=499183c6"></script>
     <script src="map-data.js?v=967604f8"></script>
     <script src="heat-visualization.js?v=45ca9565"></script>
     <script src="heating-method.js?v=4d8d8662"></script>
     <script src="energy-profiles.js?v=b88489fb"></script>
     <script src="energy-profiles-panel.js?v=5b39d2a1"></script>
-    <script src="electrification-scenario.js?v=0cf7ac9a"></script>
-    <script src="electrification-panel.js?v=ca7840e3"></script>
+    <script src="electrification-scenario.js?v=f1baba4c"></script>
+    <script src="electrification-panel.js?v=d87de4fe"></script>
     <script src="script.js?v=d816428b"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
