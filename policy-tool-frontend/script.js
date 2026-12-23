@@ -1402,8 +1402,10 @@ function updatePvSidePanel(prop) {
 
         <div class="pv-provenance">
             <strong>MODEL-ESTIMATED PV CAPACITY</strong><br>
-            Homes: CBS figures per neighbourhood of 2022, scaled to the total of Alkmaar in 2025. Companies: the total of
-            Alkmaar in 2025 (CBS), spread over the neighbourhoods by roof area.
+            Panels installed on 30 June 2026. CBS publishes the totals of Alkmaar: 65.4 MWp for homes and 45.2 MWp for
+            companies, both provisional. The figures per neighbourhood are estimates.
+            Homes: spread by the CBS figures per neighbourhood of 2022. Companies, including solar parks: spread by the roof
+            area of buildings without homes, so a solar park is not shown at its real place.
             ${isPvWithoutHomes(prop) ? 'CBS does not publish the panels of homes here, so the real total is higher or equal.' : ''}<br>
             Model version: ${escapeHtml(prop.model_version)}<br>
             <a href="/models/pv/metadata" target="_blank" rel="noopener">Model metadata</a>

@@ -317,7 +317,7 @@ class PvContractTest(unittest.TestCase):
         self.assertIn("no-new-privileges:true", init_service)
         self.assertIn('user: "10001:10001"', pv_service)
         self.assertIn("read_only: true", pv_service)
-        self.assertIn("pv-raw-cache:/app/data/raw:ro", pv_service)
+        self.assertIn("pv-raw-cache-2026-12:/app/data/raw:ro", pv_service)
         workflow = (ROOT / ".github" / "workflows" / "dev-integration.yml").read_text(
             encoding="utf-8"
         )

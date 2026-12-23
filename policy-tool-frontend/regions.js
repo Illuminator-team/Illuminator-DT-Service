@@ -23,8 +23,8 @@
                 'OS PURMEREND SCHAEPMANSTRAAT 50-1i': 1240
             }),
             // The scenario waits for new station loads before it can use the newest capacity map; the grid layer does not.
-            mapNote: 'The electrification scenario still uses the edition of 20 September 2026: 57 postcodes have another station'
-                + ' there and 12 are missing. The largest group, 23 postcodes, belongs to OS HEILOO 10-1i here and to the stations'
+            mapNote: 'The electrification scenario still uses the edition of 20 September 2026: 56 postcodes have another station'
+                + ' there, 1 has a station only there and 12 are missing. The largest group, 23 postcodes, belongs to OS HEILOO 10-1i here and to the stations'
                 + ' of Oudorp in the scenario.',
             stationNotes: Object.freeze({
                 'OS OUDORP 10-1i': Object.freeze({
