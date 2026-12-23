@@ -65,3 +65,10 @@ test('every Delft group holds postcodes of the map, and the station groups hold 
     const stations = groups.slice(2).flatMap((group) => group.postcodes);
     assert.deepEqual(stations.sort(), onMap.sort());
 });
+
+test('every region names the source and the date of its energy figures', () => {
+    for (const region of Object.values(Regions.REGIONS)) {
+        assert.match(region.energyYear, /20\d\d$/, region.id);
+        assert.ok(region.energySource, region.id);
+    }
+});

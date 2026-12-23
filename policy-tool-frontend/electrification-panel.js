@@ -138,6 +138,14 @@ const ELECTRIFICATION_LIMITS_OF_RESULT = `<p class="electrification-warning">Tra
     are not assessed; they can be full earlier than the station. The heat demand follows the weather of 2023, a mild year,
     with one fixed COP: in a cold winter the peak is higher.</p>`;
 
+// The map shows the standard use, the scenario the use in the weather of one year.
+function electrificationWeatherNote({ gas_use_m3_before: used, gas_use_m3_standard_year: standard }) {
+    if (!(standard > 0)) return '';
+    const change = Math.round(100 * (used / standard - 1));
+    return `The gas use follows the weather of 2023, a mild year. In a year with average weather it would be
+        ${electrificationNumber(standard)} m³, as on the gas map; here it is ${Math.abs(change)}% ${change > 0 ? 'more' : 'less'}.`;
+}
+
 function electrificationHeatMarkup(result) {
     const heat = result.heat;
     const saved = heat.gas_use_m3_before - heat.gas_use_m3_after;
@@ -170,7 +178,7 @@ function electrificationHeatMarkup(result) {
         <p class="electrification-note">${electrificationNumber(result.postcodes_with_gas_data)} of
             ${electrificationNumber(result.postcodes_selected)} postcodes in the totals.
             ${leftOut}
-            ${electrificationRegion.gasNote ? `Gas use is for a year with average weather. ${escapeHtml(electrificationRegion.gasNote)}` : ''}</p>`;
+            ${electrificationWeatherNote(heat)}</p>`;
 }
 
 function electrificationBadge(area) {
