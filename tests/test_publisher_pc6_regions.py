@@ -30,6 +30,7 @@ except ImportError:  # needs layer-publisher/requirements.txt (installed in CI)
 @unittest.skipIf(publisher is None, "the publisher's requirements are not installed")
 class PublishPc6Test(unittest.TestCase):  # noqa: D101
     def setUp(self):
+        self.publish_source = publisher.publish_pc6_source
         self.failing = set()
         self.published = []
         self.signature = (1, 1)
@@ -56,6 +57,25 @@ class PublishPc6Test(unittest.TestCase):  # noqa: D101
         self.failing = set()
         publisher.publish_pc6()
         self.assertEqual(self.published, [self.alkmaar, self.delft])
+
+    def test_reader_can_read_a_new_table_before_it_is_published(self):
+        order = []
+        steps = {
+            "load_pc6_records": [], "grant_reader_tables": None, "ensure_feature_type": None,
+            "sync_pc6_records": {"total": 0, "changed": 0, "deleted": 0},
+        }  # fmt: skip
+        for name, result in steps.items():
+            def step(*_, name=name, result=result):
+                order.append(name)
+                return result
+
+            patch = mock.patch.object(publisher, name, step)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.publish_source(*publisher.PC6_SOURCES[1])
+        self.assertEqual(
+            order, ["load_pc6_records", "sync_pc6_records", "grant_reader_tables", "ensure_feature_type"]
+        )
 
     def test_alkmaar_error_still_stops(self):
         self.failing = {self.alkmaar}

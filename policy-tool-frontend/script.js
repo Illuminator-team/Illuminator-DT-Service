@@ -712,7 +712,8 @@ function updateHeatingMethodSidePanel(prop) {
             estimate. Shares are rounded. CBS does not publish neighbourhoods with fewer than 100 homes or less than
             3% district heating.<br>
             Source: <a href="https://www.cbs.nl/nl-nl/maatwerk/2026/30/hoofdverwarmingsinstallaties-woningen-2025"
-            target="_blank" rel="noopener">CBS, main heating installations of homes, 2025</a>.
+            target="_blank" rel="noopener">CBS, main heating installations of homes, 2025</a>,
+            adapted (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>).
         </div>
     `;
 }
