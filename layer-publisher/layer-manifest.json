@@ -73,7 +73,7 @@
       "id": "https://reformers01.ewi.tudelft.nl/id/layer/delft/pc6-energy",
       "local_id": "layer:delft:pc6-energy",
       "title": "Delft PC6 Energy",
-      "description": "Average annual gas use, electricity use and electricity feed-in per connection by PC6, for the supply areas Delft 3, Delft 6 and Delft 7.",
+      "description": "Average annual gas and electricity use per connection by PC6, for the supply areas Delft 3, Delft 6 and Delft 7. Standard annual use on 1 January 2026; the field names end in 2023 because the layers share them. Empty values are not published by the source.",
       "model": "delft-energy",
       "group": "consumption",
       "model_id": "delft-open-energy",
@@ -86,7 +86,7 @@
         "path": "/data/delft_energy_map.geojson",
         "crs": "EPSG:4326",
         "metadata_url": null,
-        "reference_year": 2023
+        "reference_year": 2026
       },
       "feature_id_property": "postcode6",
       "feature_uri_template": "https://reformers01.ewi.tudelft.nl/id/geo-object/pc6/{postcode6}",
@@ -102,24 +102,27 @@
         {
           "name": "p6_gasm3_2023",
           "type": "number",
-          "unit": "m3/year"
+          "unit": "m3/year",
+          "nullable": true
         },
         {
           "name": "p6_kwh_2023",
           "type": "number",
-          "unit": "kWh/year"
+          "unit": "kWh/year",
+          "nullable": true
         },
         {
           "name": "p6_kwh_productie_2023",
           "type": "number",
-          "unit": "kWh/year"
+          "unit": "kWh/year",
+          "nullable": true
         }
       ],
       "data_quality": {
         "datacompleetheid": 2,
         "datacompleetheid_label": "redelijke betrouwbaarheid",
         "datacompleetheid_method": "delft-pc6-layer-qualitative-v1",
-        "evidence_summary": "Published network operator averages for small connections (2023) from the VNG DEGO map, by postcode or postcode range, on CBS PC6 areas of 2023. Large consumers, block heating and district heating are not included."
+        "evidence_summary": "Averages for small connections from the open data of Stedin and Westland Infra (1 January 2026), by postcode or postcode range, on CBS PC6 areas of 2024. Large consumers, block heating and district heating are not included."
       },
       "services": {
         "wfs": "/geoserver/rdp/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=delft_pc6_energy&outputFormat=application%2Fjson&srsName=EPSG%3A4326",

@@ -19,12 +19,16 @@
             // The map layers and the scenario data that exist for this region.
             layers: Object.freeze(['gas', 'elec']),
             scenarioRegion: 'delft',
+            pc6Year: 2024,
+            energyYear: '1 January 2026',
+            energySource: 'Stedin and Westland Infra open data, standard annual use on 1 January 2026',
             pc6: Object.freeze({ typeName: 'delft_pc6_energy', fallback: 'data/delft_energy_map.geojson' }),
             groups: 'data/delft_groups.json',
             note: 'Only buildings with their own small gas connection count. Flats with a shared boiler or district'
                 + ' heating are missing, so the added load is too low there: the gas of homes in these figures is'
-                + ' about 45% (Voorhof) and 25% (Buitenhof) below that of Statistics Netherlands (CBS).'
-                + ' Sources: VNG DEGO, BAG, CBS, capacity map of Netbeheer Nederland.'
+                + ' about 50% (Voorhof) and 35% (Buitenhof) below that of Statistics Netherlands (CBS).'
+                + ' Sources: Stedin and Westland Infra open data (1 January 2026), BAG, CBS, capacity map of'
+                + ' Netbeheer Nederland.'
         })
     });
 

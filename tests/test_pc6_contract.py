@@ -76,6 +76,11 @@ class Pc6ContractTest(unittest.TestCase):
         self.assertEqual(layer["table"], "delft_pc6_energy")
         self.assertEqual(layer["geoserver_layer"], "delft_pc6_energy")
         self.assertEqual(len(records), 1180)
+        # A value that the source does not publish must not become a measured zero.
+        self.assertEqual(sum(r.p6_kwh_productie_2023 is None for r in records), 19)
+        self.assertGreater(sum((r.p6_kwh_productie_2023 or 0) > 0 for r in records), 600)
+        self.assertFalse(any(r.p6_gasm3_2023 == 0 or r.p6_kwh_2023 == 0 for r in records))
+        self.assertTrue(all(r.p6_kwh_productie_2023 is not None for r in self.records))
         self.assertFalse(
             {record.postcode6 for record in records}
             & {record.postcode6 for record in self.records}

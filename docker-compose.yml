@@ -49,8 +49,8 @@ services:
         - "traefik.http.routers.dashboard-delft.tls=true"
         - "traefik.http.routers.dashboard-delft.service=dashboard"
         - "traefik.http.routers.dashboard-delft.middlewares=delft-slash,delft-path"
-        - "traefik.http.middlewares.delft-slash.redirectregex.regex=^(https?://[^/]+)/(?i:delft)$$"
-        - "traefik.http.middlewares.delft-slash.redirectregex.replacement=$${1}/Delft/"
+        - "traefik.http.middlewares.delft-slash.redirectregex.regex=^(https?://[^/]+)/(?i:delft)(\\?.*)?$$"
+        - "traefik.http.middlewares.delft-slash.redirectregex.replacement=$${1}/Delft/$${2}"
         - "traefik.http.middlewares.delft-path.replacepathregex.regex=(?i)^/delft/(.*)"
         - "traefik.http.middlewares.delft-path.replacepathregex.replacement=/dashboard/$${1}"
       restart: always

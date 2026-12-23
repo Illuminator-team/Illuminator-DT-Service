@@ -1,21 +1,18 @@
-"""Make the postcode map of a region: CBS PC6 areas (PDOK) with VNG DEGO annual energy.
+"""Make the postcode map of a region: CBS PC6 areas (PDOK) with the annual use per connection
+of the grid operators. A value that is not published stays empty (null).
 
-usage: make_pc6_map.py NAME ENERGY_CSV OUT.geojson WEST SOUTH EAST NORTH
+usage: make_pc6_map.py ENERGY_CSV OUT.geojson WEST SOUTH EAST NORTH OPERATOR.csv...
 """
-import collections, csv, json, sys, urllib.parse, urllib.request
+import csv, json, sys, urllib.parse, urllib.request
 from pathlib import Path
-from make_energy_file import lines, postcode_values
+from make_energy_file import operator_rows, row_of
 
-name, energy, out = sys.argv[1:4]; w, s, e, n = map(float, sys.argv[4:8])
-URL = "https://service.pdok.nl/cbs/postcode6/2023/wfs/v1_0"
+energy, out = sys.argv[1:3]; w, s, e, n = map(float, sys.argv[3:7])
+URL = "https://service.pdok.nl/cbs/postcode6/2024/wfs/v1_0"
 with open(energy) as f:
     rows = list(csv.DictReader(f, delimiter=";"))
 gas = {r["postcode"]: float(r["p6_gasm3_2023"]) for r in rows}
-source = Path("source")
-addresses = collections.defaultdict(list)
-for b in lines(source / f"{name}-bag.jsonl"):
-    addresses[b["pandidentificatie"].split(",")[0]].append(b)
-elec = postcode_values(lines(source / f"{name}-panden.jsonl"), addresses, "e_report_id", "p6_kwh", "p6_kwh_productie")
+electricity = row_of(operator_rows(sys.argv[7:], "ELK"), gas)
 def rounded(c):
     return [round(c[0], 6), round(c[1], 6)] if isinstance(c[0], (int, float)) else [rounded(x) for x in c]
 found, start = {}, 0
@@ -31,10 +28,10 @@ for pc in sorted(gas):
     g = found.get(pc)
     if not g: continue
     c = g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]
-    k, p = elec(pc)
-    features.append({"type": "Feature", "properties": {"postcode6": pc, "p6_gasm3_2023": gas[pc], "p6_kwh_2023": k, "p6_kwh_productie_2023": p},
+    row = electricity[pc]; k, p = (row.use, row.feed_in) if row else (None, None)
+    features.append({"type": "Feature", "properties": {"postcode6": pc, "p6_gasm3_2023": gas[pc] or None, "p6_kwh_2023": k, "p6_kwh_productie_2023": p},
                      "geometry": {"type": "MultiPolygon", "coordinates": rounded(c)}})
 Path(out).write_text(json.dumps({"type": "FeatureCollection", "features": features}, separators=(",", ":")))
 xy = [p for f in features for poly in f["geometry"]["coordinates"] for ring in poly for p in ring]
-print(len(features), "of", len(gas), "postcodes have an area; missing", [p for p in gas if p not in found][:12], "| no gas", sum(v == 0 for v in gas.values()), "no electricity", sum(f["properties"]["p6_kwh_2023"] == 0 for f in features))
+print(len(features), "of", len(gas), "postcodes have an area; missing", [p for p in gas if p not in found][:12], "| no gas", sum(v == 0 for v in gas.values()), "no electricity", sum(f["properties"]["p6_kwh_2023"] is None for f in features), "no feed-in", sum(f["properties"]["p6_kwh_productie_2023"] is None for f in features))
 print("bounds", min(p[0] for p in xy), min(p[1] for p in xy), max(p[0] for p in xy), max(p[1] for p in xy), Path(out).stat().st_size, "bytes")

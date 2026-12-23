@@ -18,7 +18,14 @@ from ev_postgis import sync_ev_layer
 from grid import GridArtifact, fetch_grid_artifact, get_grid_readiness_signature
 from grid_postgis import clear_grid_layer, sync_grid_layer
 from model_postgis import sync_model_layer
-from pc6 import Pc6Record, get_layer_config, load_manifest, load_pc6_records
+from pc6 import (
+    ENERGY_FIELDS,
+    Pc6Record,
+    get_layer_config,
+    load_manifest,
+    load_pc6_records,
+    nullable_fields,
+)
 from postgis_sql import values_template
 from publication_scope import parse_publish_models
 from reader_role import ensure_reader_role, grant_reader_select
@@ -106,6 +113,7 @@ PC6_SOURCES = (
         DELFT_PC6_CONFIG,
     ),
 )
+PC6_PUBLISHED: dict[str, tuple[int, int]] = {}  # table: signature of its published source
 PV_API_URL = os.getenv("PV_API_URL", PV_CONFIG["source"]["base_url"]).rstrip("/")
 PV_EXPECTED_RELEASE_COMMIT = os.getenv(
     "PV_EXPECTED_RELEASE_COMMIT", PV_CONFIG["source"]["release_commit"]
@@ -452,16 +460,18 @@ def ensure_feature_type(layer_name: str, title: str, srs: str) -> None:
     LOGGER.info("Published GeoServer layer %s:%s", WORKSPACE, layer_name)
 
 
-def create_pc6_table(cursor: Any, table: str) -> None:
+def create_pc6_table(cursor: Any, table: str, nullable: set[str]) -> None:
+    energy_columns = "\n            ".join(
+        f"{field} DOUBLE PRECISION{'' if field in nullable else ' NOT NULL'},"
+        for field in ENERGY_FIELDS
+    )
     cursor.execute("CREATE EXTENSION IF NOT EXISTS postgis")
     cursor.execute(
         f"""
         CREATE TABLE IF NOT EXISTS public.{table} (
             postcode6 VARCHAR(6) PRIMARY KEY,
             uri TEXT UNIQUE NOT NULL,
-            p6_gasm3_2023 DOUBLE PRECISION NOT NULL,
-            p6_kwh_2023 DOUBLE PRECISION NOT NULL,
-            p6_kwh_productie_2023 DOUBLE PRECISION NOT NULL,
+            {energy_columns}
             datacompleetheid SMALLINT NOT NULL
                 CHECK (datacompleetheid BETWEEN 0 AND 3),
             datacompleetheid_label TEXT NOT NULL,
@@ -498,11 +508,13 @@ def record_values(record: Pc6Record, published_at: datetime) -> tuple[Any, ...]:
     )
 
 
-def sync_pc6_records(records: list[Pc6Record], table: str) -> dict[str, int]:
+def sync_pc6_records(
+    records: list[Pc6Record], table: str, nullable: set[str]
+) -> dict[str, int]:
     published_at = datetime.now(timezone.utc)
     with psycopg2.connect(**DB_CONN) as connection:
         with connection.cursor() as cursor:
-            create_pc6_table(cursor, table)
+            create_pc6_table(cursor, table, nullable)
             cursor.execute(
                 f"""
                 CREATE TEMP TABLE pc6_stage
@@ -579,24 +591,37 @@ def sync_pc6_records(records: list[Pc6Record], table: str) -> dict[str, int]:
     return {"changed": changed, "deleted": deleted, "total": total}
 
 
+def publish_pc6_source(source_path: Path, config: dict[str, Any]) -> None:
+    records = load_pc6_records(source_path, config)
+    stats = sync_pc6_records(records, config["table"], nullable_fields(config))
+    ensure_feature_type(config["geoserver_layer"], config["title"], config["source"]["crs"])
+    LOGGER.info(
+        "PC6 layer %s synchronized: total=%s changed=%s deleted=%s",
+        config["geoserver_layer"],
+        stats["total"],
+        stats["changed"],
+        stats["deleted"],
+    )
+
+
 def publish_pc6() -> None:
-    for source_path, config in PC6_SOURCES:
-        records = load_pc6_records(source_path, config)
-        stats = sync_pc6_records(records, config["table"])
-        ensure_feature_type(
-            config["geoserver_layer"], config["title"], config["source"]["crs"]
-        )
-        LOGGER.info(
-            "PC6 layer %s synchronized: total=%s changed=%s deleted=%s",
-            config["geoserver_layer"],
-            stats["total"],
-            stats["changed"],
-            stats["deleted"],
-        )
+    """Publish every changed PC6 source.
 
-
-def pc6_signatures() -> list[tuple[int, int]]:
-    return [source_signature(path) for path, _ in PC6_SOURCES]
+    An error in the first region stops the publisher, as it always did. An error in another
+    region is only logged, so it cannot hold up the other layers; the next tick tries again.
+    """
+    for index, (source_path, config) in enumerate(PC6_SOURCES):
+        table = config["table"]
+        try:
+            signature = source_signature(source_path)
+            if PC6_PUBLISHED.get(table) == signature:
+                continue
+            publish_pc6_source(source_path, config)
+            PC6_PUBLISHED[table] = signature
+        except (OSError, requests.RequestException, RuntimeError, ValueError, psycopg2.Error):
+            if index == 0:
+                raise
+            LOGGER.error("PC6 layer %s was not published", table, exc_info=True)
 
 
 def create_pv_table(cursor: Any) -> None:
@@ -1030,7 +1055,6 @@ def run() -> None:
     if os.getenv("PUBLISH_MODELS"):
         LOGGER.info("Startup publication complete; monitoring all models for changes")
 
-    last_pc6_signature = pc6_signatures()
     last_pv_signature = get_pv_readiness_signature(PV_API_URL)
     # None after a failed startup publication, so the monitor retries next tick.
     last_grid_signature = (
@@ -1048,10 +1072,7 @@ def run() -> None:
     )
     while True:
         time.sleep(PUBLISH_INTERVAL_SECONDS)
-        current_signature = pc6_signatures()
-        if current_signature != last_pc6_signature:
-            publish_pc6()
-            last_pc6_signature = current_signature
+        publish_pc6()
         try:
             current_pv_signature = get_pv_readiness_signature(PV_API_URL)
             if current_pv_signature != last_pv_signature:

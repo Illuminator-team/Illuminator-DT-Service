@@ -1,83 +1,83 @@
-"""Combine BAG addresses and VNG DEGO building records into the per-address energy file that
-congestion-backend/scripts/build_scenario_package.py reads.
+"""Combine BAG addresses with the yearly open data of the grid operators into the per-address energy
+file that congestion-backend/scripts/build_scenario_package.py reads.
 
-usage: make_energy_file.py NAME CAPACITY_MAP_PC6_CSV AREA_ID[,AREA_ID...]|all OUT.csv
+usage: make_energy_file.py BAG.jsonl CAPACITY_MAP_PC6_CSV AREA_ID[,AREA_ID...]|all OUT.csv OPERATOR.csv...
 
-- Gas per connection is the published average of the postcode, or of the postcode range that the
-  grid operator published it for; see postcode_values.
-- The number of gas connections is known per building. It is spread over the addresses, homes first.
-- Floor area and use come from the BAG as it is today; energy label from the building score.
+- An operator publishes one row per product for at least 10 connections: a postcode or a range of
+  postcodes, with the number of connections and their average standard annual use.
+- Connections that are not in use do not count.
+- The connections of a row are spread over the addresses of its postcodes, at most one each: first
+  buildings of up to 20 addresses, homes before other uses. Large blocks come last, because those
+  without own gas connections are mostly large.
+- Floor area and use come from the BAG. The energy label stays empty; the model then uses label D,
+  which only affects the heat of homes without gas.
+- The column names carry 2023 because the builder expects them; the values are those of the files given.
 """
 import collections, csv, json, sys
-from pathlib import Path
 
-LABELS = {1: "G", 2: "F", 3: "E", 4: "D", 5: "C", 6: "B", 7: "A", 8: "A+", 9: "A++", 10: "A+++", 11: "A++++"}
 COLUMNS = ["numid", "pid", "postcode", "oppervlakte", "woningequivalent", "gebruiksdoelen", "energieklasse",
            "gas_ean_count", "p6_gasm3_2023", "p6_gas_aansluitingen_2023"]
+Row = collections.namedtuple("Row", "first last operator count use feed_in")
 
-def lines(path):
-    with open(path) as f:
-        return [json.loads(x) for x in f]
+def number(pc6):
+    return int(pc6[:4]) * 676 + (ord(pc6[4]) - 65) * 26 + ord(pc6[5]) - 65
 
-def spread(count, addresses):
-    """Connections per address: one each, homes first, and the rest again from the start."""
-    order = sorted(addresses, key=lambda b: ("woonfunctie" not in b["gebruiksdoel"], b["identificatie"]))
-    out = collections.Counter()
-    for i in range(count):
-        out[order[i % len(order)]["identificatie"]] += 1
+def operator_rows(paths, product):
+    """Rows of one product (GAS or ELK). feed_in is None when the operator does not publish it."""
+    names = {"first": ("POSTCODE_VAN", "Postcode Van"), "last": ("POSTCODE_TOT", "Postcode Tot"),
+             "product": ("PRODUCTSOORT", "Productsoort"), "count": ("AANSLUITINGEN_AANTAL", "Aantal Aansluitingen"),
+             "active": ("FYSIEKE_STATUS_PERC", "%fysieke Status"), "use": ("SJA_GEMIDDELD", "Sjv")}
+    decimal = lambda text: float(text.replace(",", "."))
+    out = []
+    for path in paths:
+        with open(path, encoding="utf-8-sig", newline="") as f:
+            reader = csv.DictReader(f, delimiter=";")
+            column = {k: next(n for n in options if n in reader.fieldnames) for k, options in names.items()}
+            for r in reader:
+                if r[column["product"]].strip() != product: continue
+                feed_in = decimal(r["SJI_GEMIDDELD"]) if "SJI_GEMIDDELD" in r else None
+                out.append(Row(number(r[column["first"]].strip()), number(r[column["last"]].strip()), path,
+                               round(int(r[column["count"]]) * decimal(r[column["active"]]) / 100), decimal(r[column["use"]]), feed_in))
     return out
 
-def postcode_values(records, by_building, report, *fields):
-    """The published values of a postcode: those of the report that most of its own buildings carry.
+def row_of(rows, codes):
+    """The row of each postcode: the narrowest range, because a wide range of one operator can span
+    postcodes of another."""
+    numbers = {pc6: number(pc6) for pc6 in codes}
+    low, high = min(numbers.values()), max(numbers.values())
+    near = sorted((r for r in rows if r.last >= low and r.first <= high), key=lambda r: r.last - r.first)
+    return {pc6: next((r for r in near if r.first <= n <= r.last), None) for pc6, n in numbers.items()}
 
-    A report covers a range of postcodes, but only those of its own network operator: a wide range of
-    one operator can span postcodes of another. The range alone therefore only decides without buildings,
-    and then the narrowest one that fits.
-    """
-    own, ranges = collections.defaultdict(collections.Counter), {}
-    for p in {(p["pand"], p[report]): p for p in records if p.get(report) and float(p.get(fields[0]) or 0) > 0}.values():
-        first, last = p[report].split("-")[-2:]
-        value = tuple(float(p.get(f) or 0) for f in fields)
-        ranges[first, last] = value
-        for pc6 in {b["postcode"] for b in by_building.get(p["pand"], ())}:
-            if first <= pc6 <= last:
-                own[pc6][value] += 1
-    number = lambda pc6: int(pc6[:4]) * 676 + (ord(pc6[4]) - 65) * 26 + ord(pc6[5]) - 65
-    def value(pc6):
-        if own[pc6]:
-            return own[pc6].most_common(1)[0][0]
-        fits = [(number(b) - number(a), v) for (a, b), v in ranges.items() if a <= pc6 <= b]
-        return min(fits)[1] if fits else (0.0,) * len(fields)
-    return value
+def bag_addresses(path):
+    with open(path) as f:
+        return [b for b in map(json.loads, f)
+                if b["postcode"] and b["status"].startswith(("Verblijfsobject in gebruik", "Verbouwing"))]
 
-def main(name, pc6_csv, area_ids, out):
-    source = Path("source")
+def main(bag, pc6_csv, area_ids, out, *operators):
     wanted = None if area_ids == "all" else set(area_ids.split(","))
     with open(pc6_csv, encoding="utf-8-sig") as f:
         area = {r["postcode"].replace(" ", ""): r["voedingsgebied_id"] for r in csv.DictReader(f, delimiter=";")}
-    by_building = collections.defaultdict(list)
-    for b in lines(source / f"{name}-bag.jsonl"):
-        if b["postcode"] and b["status"].startswith(("Verblijfsobject in gebruik", "Verbouwing")):
-            by_building[b["pandidentificatie"].split(",")[0]].append(b)
-    buildings, records = {}, lines(source / f"{name}-panden.jsonl")
-    for p in records:
-        b = buildings.setdefault(p["pand"], {"gas": 0, "score": None})
-        b["gas"] = max(b["gas"], int(p.get("pand_gas_ean_aansluitingen") or 0))
-        b["score"] = p.get("energieklasse_score") or b["score"]
-    gas = postcode_values(records, by_building, "g_report_id", "p6_gasm3", "p6_gas_aansluitingen")
+    addresses = bag_addresses(bag)
+    building = lambda b: b["pandidentificatie"].split(",")[0]
+    size = collections.Counter(map(building, addresses))
+    codes = {b["postcode"] for b in addresses}
+    gas = row_of(operator_rows(operators, "GAS"), codes)
+    groups = collections.defaultdict(list)
+    for b in addresses:
+        if gas[b["postcode"]]: groups[gas[b["postcode"]]].append(b)
+    connected, left = set(), 0
+    for row, group in groups.items():
+        group.sort(key=lambda b: (size[building(b)] > 20, "woonfunctie" not in b["gebruiksdoel"], b["identificatie"]))
+        connected.update(b["identificatie"] for b in group[:row.count]); left += max(0, row.count - len(group))
     rows = []
-    for pid, addresses in by_building.items():
-        info = buildings.get(pid, {"gas": 0, "score": None}); count = spread(info["gas"], addresses)
-        for b in addresses:
-            pc6 = b["postcode"]
-            if wanted is not None and area.get(pc6) not in wanted: continue
-            value = gas(pc6)
-            home = "woonfunctie" in b["gebruiksdoel"]
-            rows.append([b["identificatie"], pid, pc6, b["oppervlakte"], 1 if home else 0, b["gebruiksdoel"],
-                         LABELS.get(info["score"], ""), count[b["identificatie"]], value[0], value[1]])
+    for b in addresses:
+        if wanted is not None and area.get(b["postcode"]) not in wanted: continue
+        row = gas[b["postcode"]]
+        rows.append([b["identificatie"], building(b), b["postcode"], b["oppervlakte"], int("woonfunctie" in b["gebruiksdoel"]), b["gebruiksdoel"],
+                     "", int(b["identificatie"] in connected), row.use if row else 0.0, row.count if row else 0])
     with open(out, "w", newline="") as f:
         w = csv.writer(f, delimiter=";", lineterminator="\n"); w.writerow(COLUMNS); w.writerows(sorted(rows, key=lambda r: (r[2], r[0])))
-    print(out, "addresses", len(rows), "postcodes", len({r[2] for r in rows}), "gas connections", sum(r[7] for r in rows))
+    print(out, "addresses", len(rows), "postcodes", len({r[2] for r in rows}), "gas connections", sum(r[7] for r in rows), "not placed", left)
 
 if __name__ == "__main__":
     main(*sys.argv[1:])

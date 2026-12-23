@@ -18,9 +18,9 @@ ENERGY_FIELDS = (
 class Pc6Record:
     postcode6: str
     uri: str
-    p6_gasm3_2023: float
-    p6_kwh_2023: float
-    p6_kwh_productie_2023: float
+    p6_gasm3_2023: float | None
+    p6_kwh_2023: float | None
+    p6_kwh_productie_2023: float | None
     datacompleetheid: int
     datacompleetheid_label: str
     datacompleetheid_method: str
@@ -49,8 +49,17 @@ def get_layer_config(manifest: dict[str, Any], local_id: str) -> dict[str, Any]:
     raise ValueError(f"Layer {local_id!r} is not present in the publisher manifest")
 
 
-def _numeric(properties: dict[str, Any], field: str, postcode6: str) -> float:
+def nullable_fields(layer_config: dict[str, Any]) -> set[str]:
+    """Fields that may be empty, because the source does not publish every value."""
+    return {item["name"] for item in layer_config["attributes"] if item.get("nullable")}
+
+
+def _numeric(
+    properties: dict[str, Any], field: str, postcode6: str, nullable: set[str]
+) -> float | None:
     value = properties.get(field)
+    if value is None and field in nullable:
+        return None
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{postcode6}: {field} must be numeric")
     return float(value)
@@ -66,7 +75,7 @@ def _feature_hash(
         "geometry": geometry,
         "uri": uri,
         "data_quality": quality,
-        **{field: properties[field] for field in ENERGY_FIELDS},
+        **{field: properties.get(field) for field in ENERGY_FIELDS},
     }
     serialized = json.dumps(
         payload,
@@ -89,6 +98,7 @@ def load_pc6_records(
 
     quality = layer_config["data_quality"]
     uri_template = layer_config["feature_uri_template"]
+    nullable = nullable_fields(layer_config)
     records: list[Pc6Record] = []
     seen: set[str] = set()
 
@@ -109,10 +119,10 @@ def load_pc6_records(
             Pc6Record(
                 postcode6=postcode6,
                 uri=uri,
-                p6_gasm3_2023=_numeric(properties, "p6_gasm3_2023", postcode6),
-                p6_kwh_2023=_numeric(properties, "p6_kwh_2023", postcode6),
+                p6_gasm3_2023=_numeric(properties, "p6_gasm3_2023", postcode6, nullable),
+                p6_kwh_2023=_numeric(properties, "p6_kwh_2023", postcode6, nullable),
                 p6_kwh_productie_2023=_numeric(
-                    properties, "p6_kwh_productie_2023", postcode6
+                    properties, "p6_kwh_productie_2023", postcode6, nullable
                 ),
                 datacompleetheid=int(quality["datacompleetheid"]),
                 datacompleetheid_label=quality["datacompleetheid_label"],
