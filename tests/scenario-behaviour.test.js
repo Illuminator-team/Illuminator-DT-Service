@@ -61,6 +61,9 @@ test('at 0% nothing on the page depends on the COP, and before equals after', op
         assert.equal(area.added_peak_kw, 0);
         if (area.series) assert.deepEqual(area.series.daily.max_after_mw, area.series.daily.max_before_mw);
         for (const item of area.congestion || []) assert.deepEqual(item.after, item.before);
+        for (const item of area.winters || []) {
+            if (area.series) assert.ok(!context.electrificationHighestLoad(item).text.includes('to'), 'no range at 0%');
+        }
     }
 });
 
@@ -112,6 +115,13 @@ test('every place that names the chosen winter gives the same figures', options,
             if (area.congestion) assert.deepEqual(now.after, area.congestion.map((item) => item.after));
             const peaks = Object.fromEntries(area.winters.map((item) => [item.winter_id, item.added_peak_kw]));
             if (area.added_peak_kw > 0) assert.ok(peaks.cold > peaks.mild, area.supply_area_id);
+            if (!area.congestion) continue;
+            // A cold winter must never look easier for a station than a mild one.
+            const [mild, cold] = ['mild', 'cold'].map((id) => area.winters.find((item) => item.winter_id === id));
+            cold.busiest_days.max_overload_mw.forEach((mw, i) => {
+                assert.ok(mw >= mild.after[i].max_overload_mw - 1e-9 && mw >= cold.after[i].max_overload_mw - 1e-9, area.supply_area_id);
+            });
+            if (area.series) assert.ok(cold.busiest_days.max_after_mw >= Math.max(mild.max_after_mw, cold.max_after_mw));
         }
     }
 });

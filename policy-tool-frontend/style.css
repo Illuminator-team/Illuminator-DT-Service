@@ -295,9 +295,10 @@ a { color: var(--accent); }
 .peak-title span { float: right; color: var(--ink); }
 .peak { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 10px; margin-top: 6px; font-size: 12px; }
 .peak-track { position: relative; height: 10px; border-radius: 4px; background: #eceef4; }
-.peak-track i { display: block; height: 100%; border-radius: 0 4px 4px 0; transition: width 0.3s; }
+.peak-track i { position: absolute; left: 0; display: block; height: 100%; border-radius: 0 4px 4px 0; transition: width 0.3s; }
 .peak-track i[data-kind="before"] { background: var(--before); }
 .peak-track i[data-kind="after"] { background: var(--after); }
+.peak-track i[data-range] { opacity: 0.4; }
 .peak-track b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
 .station-hours { display: flex; justify-content: space-between; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .more { margin: 8px 0; }

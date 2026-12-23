@@ -242,7 +242,7 @@ test('the cold winter is the first choice, and an older server gets no winter in
     assert.ok(!('winter' in scenario.buildRequest(['1811AB'], { ...input, winter: null })));
 });
 
-test('the texts name the weather of the chosen winter, and call the cold peak a low estimate', () => {
+test('the texts name the weather of the chosen winter, and say that the real peak can be higher', () => {
     const { evaluate } = panelContext();
     const show = (name, result) => evaluate(`${name}(${JSON.stringify(result)})`).replace(/\s+/g, ' ');
     const of = (winter, extra = {}) => ({
@@ -250,7 +250,7 @@ test('the texts name the weather of the chosen winter, and call the cold peak a 
         electrified_fraction: 0.5, provenance: { load_year: 2023 }, supply_areas: [], ...extra
     });
     const [mild, cold] = WINTERS.map((winter) => of(winter));
-    assert.match(show('electrificationLimitsMarkup', cold), /weather of 2012.*only 1997 and 2012.*low estimate: electric backup heating is not included\./);
+    assert.match(show('electrificationLimitsMarkup', cold), /weather of 2012.*only 1997 and 2012.*can be higher: electric backup heating is not included\./);
     assert.match(show('electrificationLimitsMarkup', of(WINTERS[1], { supply_areas: [{ congestion: [{}] }] })), /not included, and the load before the change keeps the weather of 2023/);
     assert.match(show('electrificationLimitsMarkup', mild), /weather of 2023, a mild year\. In a cold winter the peak is higher/);
     assert.match(show('electrificationEfficiencyMarkup', cold), /weather of 2012: 2,8 on average, and 1,5 .* at -15 °C/);
@@ -271,4 +271,25 @@ test('a station shows both winters side by side, and nothing about them from an 
     assert.match(markup, /230<\/td><td>100/);
     assert.match(markup, /about 30<\/td><td>0/);
     assert.equal(evaluate('electrificationWintersMarkup({})'), '');
+});
+
+test('the station status covers a cold spell on the busiest days, also without the load itself', () => {
+    const area = (hours, overload) => ({
+        congestion: hours.map((value) => ({ after: { hours: value } })),
+        winters: [{ winter_id: 'mild' }, { winter_id: 'cold', busiest_days: { max_overload_mw: overload } }]
+    });
+    assert.equal(scenario.limitState(area([0, 0], [0.1, 0.5]), 'cold'), 'can');
+    assert.equal(scenario.limitState(area([0, 5], [0.1, 0.5]), 'cold'), 'can');
+    assert.equal(scenario.limitState(area([3, 5], [0.1, 0.5]), 'cold'), 'above');
+    assert.equal(scenario.limitState(area([0, 0], [0, 0.5]), 'cold'), 'depends');
+    assert.equal(scenario.limitState(area([0, 0], [0, 0]), 'cold'), 'within');
+    assert.equal(scenario.limitState(area([0, 0], [0.1, 0.5]), 'mild'), 'within');
+});
+
+test('a range is shown only when the date of the cold spell changes the rounded load', () => {
+    const { evaluate } = panelContext();
+    const text = (low, high) => evaluate(`electrificationHighestLoad(${JSON.stringify({ max_after_mw: low, busiest_days: high && { max_after_mw: high } })}).text`);
+    assert.equal(text(31.94, 33.41), '31,9 to 33,4');
+    assert.equal(text(31.94, 31.93), '31,9');
+    assert.equal(text(31.94, null), '31,9');
 });

@@ -158,7 +158,7 @@ function electrificationLimitsMarkup(result) {
     const weather = !result.winter ? `The heat demand follows the weather of ${year}, a mild year, with one fixed COP: in a cold winter the peak is
             higher.`
         : isElectrificationWinterOther(result) ? `The added heat pumps follow the weather of ${result.winter.weather_year}. In the 34 years from 1992 to
-            2025, only 1997 and 2012 had such a high peak. It is still a low estimate: electric backup heating is not
+            2025, only 1997 and 2012 had such a high peak. The real peak can be higher: electric backup heating is not
             included${result.supply_areas.some((area) => area.series || area.congestion)
         ? `, and the load before the change keeps the weather of ${year}` : ''}.`
             : `The heat demand follows the weather of ${year}, a mild year. In a cold winter the peak is higher.`;
@@ -223,10 +223,11 @@ function electrificationHeatMarkup(result) {
         ${electrificationEfficiencyMarkup(result)}`;
 }
 
-function electrificationBadge(area) {
-    const state = ElectrificationScenario.limitState(area);
+function electrificationBadge(area, chosenWinter) {
+    const state = ElectrificationScenario.limitState(area, chosenWinter);
     const badges = {
         above: ['critical', '▲', 'Modelled load above capacity'],
+        can: ['critical', '▲', 'Can go above capacity in a cold winter'],
         depends: ['warning', '◆', 'Around the capacity'],
         within: ['neutral', '●', 'Modelled load below capacity']
     };
@@ -235,24 +236,35 @@ function electrificationBadge(area) {
     return `<span class="badge" data-tone="${tone}"><span aria-hidden="true">${icon}</span> ${text}</span>`;
 }
 
-function electrificationPeakMarkup(area) {
-    if (!area.series || !area.limit) return '';
-    const before = Math.max(...area.series.daily.max_before_mw);
-    const after = Math.max(...area.series.daily.max_after_mw);
-    const scale = Math.max(before, after, area.limit.value) * 1.08;
-    const width = (value) => `${Math.max(0, 100 * value / scale).toFixed(2)}%`;
-    const bar = (label, value, kind) => `
-        <span>${label}</span>
-        <div class="peak-track"><i data-kind="${kind}" style="width:${width(value)}"></i>
-            <b style="left:${width(area.limit.value)}"></b></div>
-        <strong>${electrificationNumber(value, 1)} MW</strong>`;
-    return `
-        <div class="peak-title">Highest modelled load <span>│ capacity ${electrificationNumber(area.limit.value, 1)} MW</span></div>
-        <div class="peak">${bar('Before', before, 'before')}${bar('After', after, 'after')}</div>`;
+// The highest load after the change in one winter: one number, or a range when the date of the cold spell matters.
+function electrificationHighestLoad(winter) {
+    const [low, high] = [winter.max_after_mw, winter.busiest_days?.max_after_mw ?? winter.max_after_mw];
+    const [from, to] = [low, high].map((value) => electrificationNumber(value, 1));
+    return { low, high, text: from === to ? to : `${from} to ${to}` };
 }
 
-function electrificationCongestionMarkup(area) {
+function electrificationPeakMarkup(area, chosenWinter) {
+    if (!area.series || !area.limit) return '';
+    const before = Math.max(...area.series.daily.max_before_mw);
+    const chosen = area.winters?.find((winter) => winter.winter_id === chosenWinter);
+    const after = chosen ? electrificationHighestLoad(chosen)
+        : electrificationHighestLoad({ max_after_mw: Math.max(...area.series.daily.max_after_mw) });
+    const scale = Math.max(before, after.high, area.limit.value) * 1.08;
+    const width = (value) => `${Math.max(0, 100 * value / scale).toFixed(2)}%`;
+    const bar = (label, { low, high, text }, kind) => `
+        <span>${label}</span>
+        <div class="peak-track"><i data-kind="${kind}" data-range="true" style="width:${width(high)}"></i>
+            <i data-kind="${kind}" style="width:${width(low)}"></i>
+            <b style="left:${width(area.limit.value)}"></b></div>
+        <strong>${text} MW</strong>`;
+    return `
+        <div class="peak-title">Highest modelled load <span>│ capacity ${electrificationNumber(area.limit.value, 1)} MW</span></div>
+        <div class="peak">${bar('Before', electrificationHighestLoad({ max_after_mw: before }), 'before')}${bar('After', after, 'after')}</div>`;
+}
+
+function electrificationCongestionMarkup(area, chosenWinter) {
     if (!area.congestion) return '';
+    const cold = area.winters?.find((winter) => winter.winter_id === chosenWinter)?.busiest_days;
     const main = area.congestion[0];
     const tables = area.congestion.map((item) => `
         <table class="electrification-table">
@@ -267,7 +279,7 @@ function electrificationCongestionMarkup(area) {
     return `
         <div class="station-hours"><span>Hours above capacity per year, modelled</span>
             <strong>${ElectrificationScenario.roundedHours(main.before.hours)} → ${ElectrificationScenario.roundedHours(main.after.hours)}</strong></div>
-        <p class="electrification-note">${main.before.hours > 0 ? 'This station is above its capacity in the model before any change. ' : ''}A
+        <p class="electrification-note">${cold ? 'These hours count only with the cold spell in early February, as in 2012. On other dates they can be higher. ' : ''}${main.before.hours > 0 ? 'This station is above its capacity in the model before any change. ' : ''}A
             small difference in the modelled load can change these hours a lot.</p>
         <details class="more"><summary>All congestion figures</summary>${tables}</details>`;
 }
@@ -284,11 +296,15 @@ function electrificationWintersMarkup(area, chosen) {
             <tbody>
                 ${row('Added peak (kW)', (winter) => electrificationNumber(winter.added_peak_kw))}
                 ${winters.every((winter) => winter.max_after_mw != null)
-        ? row('Highest station load (MW)', (winter) => electrificationNumber(winter.max_after_mw, 1)) : ''}
+        ? row('Highest station load (MW)', (winter) => electrificationHighestLoad(winter).text) : ''}
                 ${winters.every((winter) => winter.after)
         ? row('Hours above capacity', (winter) => ElectrificationScenario.roundedHours(winter.after[0].hours)) : ''}
             </tbody>
-        </table>`;
+        </table>
+        ${winters.some((winter) => winter.busiest_days) ? `<p class="electrification-note">In 2012 the cold spell was in early
+            February. ${winters.every((winter) => winter.max_after_mw != null) ? `A range runs from those dates to a cold spell on
+            the busiest days of this station, which is an upper estimate for this station load.`
+        : 'The status above also covers a cold spell on the busiest days of this station.'}</p>` : ''}`;
 }
 
 function electrificationAreaMarkup(area, chosenWinter = null) {
@@ -304,7 +320,7 @@ function electrificationAreaMarkup(area, chosenWinter = null) {
         ? '<p class="electrification-note">Heat results only: there is no modelled station load for this supply area.</p>' : '';
     return `
         <section class="station">
-            <header><h4>${escapeHtml(area.supply_area_id)}</h4>${electrificationBadge(area)}</header>
+            <header><h4>${escapeHtml(area.supply_area_id)}</h4>${electrificationBadge(area, chosenWinter)}</header>
             <p class="electrification-note">${electrificationNumber(area.postcodes_included)} selected of
                 ${electrificationNumber(area.postcodes_in_area)} postcodes in ${escapeHtml(electrificationRegion.title || 'this region')}.
                 ${total > area.postcodes_in_area ? `The whole supply area has ${electrificationNumber(total)} postcodes. New heat
@@ -316,7 +332,7 @@ function electrificationAreaMarkup(area, chosenWinter = null) {
             </div>
             ${area.added_peak_kw > 0 ? `<p class="electrification-note">Added peak: the highest demand of the added heat pumps.${area.series
         ? ' The highest station load can rise by less, because the two peaks can fall at different moments.' : ''}</p>` : ''}
-            ${electrificationWintersMarkup(area, chosenWinter)}${electrificationPeakMarkup(area)}${missing}${electrificationCongestionMarkup(area)}
+            ${electrificationWintersMarkup(area, chosenWinter)}${electrificationPeakMarkup(area, chosenWinter)}${missing}${electrificationCongestionMarkup(area, chosenWinter)}
         </section>`;
 }
 

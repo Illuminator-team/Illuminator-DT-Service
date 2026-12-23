@@ -108,12 +108,16 @@
             + ` and ${count === 1 ? 'counts' : 'count'} as zero.`;
     }
 
-    // Compares the load after the change with the limit, for every power factor in the answer.
-    function limitState(area) {
+    // Compares the load after the change with the limit, for every power factor in the answer. A cold spell can also
+    // fall on the busiest days of the station; 'can' means that the load is only above the limit then.
+    function limitState(area, winterId = null) {
         if (!area.congestion?.length) return null;
-        const above = area.congestion.filter((item) => item.after.hours > 0).length;
-        if (!above) return 'within';
-        return above === area.congestion.length ? 'above' : 'depends';
+        const state = (above) => (!above.includes(true) ? 'within' : above.includes(false) ? 'depends' : 'above');
+        const onItsDates = state(area.congestion.map((item) => item.after.hours > 0));
+        const overload = area.winters?.find((winter) => winter.winter_id === winterId)?.busiest_days?.max_overload_mw;
+        if (!overload) return onItsDates;
+        const upper = state(overload.map((mw) => mw > 0));
+        return upper === 'above' && onItsDates !== 'above' ? 'can' : upper;
     }
 
     // Local calendar days as UTC midnights, so a chart never shifts at a clock change.

@@ -1363,7 +1363,7 @@ def check_congestion_model_api(client: SmokeClient) -> None:
         metadata.get("service") == "congestion-backend",
         "Congestion service identity drift",
     )
-    require(metadata.get("service_version") == "0.9.0", "Congestion version drift")
+    require(metadata.get("service_version") == "0.10.0", "Congestion version drift")
     require(metadata.get("contract_version") == "1.0.0", "Congestion contract drift")
     require(metadata.get("temporal_resolution") == "PT15M", "Congestion resolution drift")
     require(metadata.get("canonical_unit") == "kW", "Congestion unit drift")
