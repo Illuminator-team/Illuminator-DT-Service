@@ -1235,8 +1235,14 @@ function updateLegend() {
         if (currentMetric === 'ev_chargers') {
             div.innerHTML = '<div class="legend-title">PUBLIC EV CHARGERS</div>';
             div.innerHTML += '<i class="point-legend" style="background:#008b8b"></i> Charging location<br>';
-            div.innerHTML += '<div class="legend-note">Only the city of Alkmaar and its surroundings. Chargers in the villages'
-                + ' further east and south are not in the data; some locations shown are in neighbouring municipalities.</div>';
+            const chargers = evChargersLayer ? evChargersLayer.getLayers().map((layer) => layer.feature.properties) : [];
+            const points = chargers.reduce((sum, prop) => sum + Number(prop.connector_count || 0), 0);
+            if (chargers.length) {
+                div.innerHTML += `<div class="legend-note">${chargers.length.toLocaleString('nl-NL')} locations with
+                    ${points.toLocaleString('nl-NL')} charge points in the municipality of Alkmaar on
+                    ${formatDate(chargers[0].source_retrieved_at)}. Until December 2026 this map showed another area, so the
+                    numbers cannot be compared with before.</div>`;
+            }
             return div;
         }
         if (currentMetric === 'heat_network') {
@@ -1432,6 +1438,14 @@ function updateEvSidePanel(prop) {
     const formatNum = (value, digits = 0) => value == null
         ? 'Unknown'
         : Number(value).toLocaleString('nl-NL', { maximumFractionDigits: digits });
+    const linked = Number(prop.linked_connector_count);
+    const missing = Number(prop.unsupported_connector_count);
+    const hasProfile = linked > 0;
+    const profileNote = !hasProfile
+        ? 'There is no modelled demand for this location, because the model has no profile for its power. That does not mean'
+            + ' that nobody charges here.<br>'
+        : missing > 0 ? `The modelled demand is for ${linked} of the ${linked + missing} charge points; the model has no profile`
+            + ' for the power of the others.<br>' : '';
     openFeaturePanel().innerHTML = `
         <div class="pc6-header">Public EV charger</div>
         <div class="feature-identifier">${escapeHtml(prop.address || prop.source_feature_id)}</div>
@@ -1442,7 +1456,7 @@ function updateEvSidePanel(prop) {
                     <div class="data-value">${escapeHtml(prop.operator_name || 'Unknown')}</div>
                 </div>
                 <div class="data-group">
-                    <div class="data-label">Connectors</div>
+                    <div class="data-label">Charge points</div>
                     <div class="data-value">${formatNum(prop.connector_count)}</div>
                 </div>
                 <div class="data-group">
@@ -1451,19 +1465,20 @@ function updateEvSidePanel(prop) {
                 </div>
                 <div class="data-group">
                     <div class="data-label">Modelled annual demand</div>
-                    <div class="data-value">${formatNum(prop.modeled_annual_energy_kwh)} kWh</div>
+                    <div class="data-value">${hasProfile ? `${formatNum(prop.modeled_annual_energy_kwh)} kWh` : 'Not available'}</div>
                 </div>
                 <div class="data-group">
                     <div class="data-label">Modelled annual peak</div>
-                    <div class="data-value">${formatNum(prop.modeled_annual_peak_kw, 1)} kW</div>
+                    <div class="data-value">${hasProfile ? `${formatNum(prop.modeled_annual_peak_kw, 1)} kW` : 'Not available'}</div>
                 </div>
             </div>
         </div>
         ${qualityMarkup(prop)}
         <div class="pv-provenance">
             <strong>PUBLIC CHARGER INVENTORY</strong><br>
-            Locations and connectors on ${formatDate(prop.source_retrieved_at)}; chargers can have been added or removed
-            since. The page does not show which connectors are free.<br>
+            ${profileNote}
+            Locations and charge points on ${formatDate(prop.source_retrieved_at)}; chargers can have been added or removed
+            since. The page does not show which charge points are free.<br>
             The demand is a modelled scenario with the electric cars expected in 2030. It is not the use of today and not
             measured.<br>
             Model version: ${escapeHtml(prop.model_version)}<br>
