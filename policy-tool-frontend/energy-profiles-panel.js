@@ -137,8 +137,8 @@ async function showModelComparison(box, code, modelKwh, folder) {
     if (differs === null || !box.isConnected) return;
     box.innerHTML = `${profileFigure('For comparison: grid operators, Nov 2025 to Oct 2026', `${profileNumber(kwh)} kWh/year`)}
         ${differs ? `<p class="electrification-warning">The model differs by more than half from the figure of the grid
-            operators. The difference is mainly in the use of companies: the model estimates how it is spread over the
-            neighbourhoods. Do not rely on this figure for one neighbourhood.</p>` : ''}`;
+            operators. Do not rely on it for this neighbourhood. Possible causes: the model estimates how the use of
+            companies is spread, leaves it out in the villages of Graft-De Rijp, and describes 2023.</p>` : ''}`;
 }
 
 function profileFigure(label, value) {
@@ -164,7 +164,8 @@ async function showEnergyProfile(panel, properties, totals, folder) {
             Large connections are measured. Small connections (homes and small businesses) are calculated from their
             standard yearly use and the average pattern of all small connections of the grid operator. The peak can
             therefore differ from the real one. Public lighting and pumps without a meter are not included. "Not
-            available" means that the operators do not publish the value, for example for privacy. A few hours of gas
+            available" means that the operators do not publish the value: there are too few connections or the value stands out. It does
+            not mean that the use is low; it can be a large user. A few hours of gas
             are below zero in the source; they are shown unchanged.<br>
             ${Regions.hasLayer(region, 'consumption_areas')
         ? `The electricity can differ a lot from the layer "Modelled electricity use per area", which models 2023 and
