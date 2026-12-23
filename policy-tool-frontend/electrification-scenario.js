@@ -66,6 +66,14 @@
         return [...counts].map(([reason, count]) => `${count}: ${REASONS[reason] || reason}`);
     }
 
+    // Compares the load after the change with the limit, for every power factor in the answer.
+    function limitState(area) {
+        if (!area.congestion?.length) return null;
+        const above = area.congestion.filter((item) => item.after.hours > 0).length;
+        if (!above) return 'within';
+        return above === area.congestion.length ? 'above' : 'depends';
+    }
+
     // Local calendar days as UTC midnights, so a chart never shifts at a clock change.
     function dailyPoints(startDate, values) {
         const start = Date.parse(`${startDate}T00:00:00Z`);
@@ -99,6 +107,6 @@
 
     return {
         VIEWS, normalizePostcode, parsePostcodes, allowedViews, buildRequest, errorMessage,
-        excludedSummary, dailyPoints, quarterPoints, loadMetadata, run
+        excludedSummary, limitState, dailyPoints, quarterPoints, loadMetadata, run
     };
 }));

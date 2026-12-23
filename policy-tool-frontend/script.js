@@ -10,10 +10,11 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
 }).addTo(map);
 
 let pc6Layer;
-// A browser can combine a cached older index.html, without the electrification panel, with this file.
+// A browser can combine a cached older index.html, without this panel, with this file.
 const hasElectrificationPanel = typeof ElectrificationScenario !== 'undefined'
     && typeof initializeElectrificationPanel === 'function'
-    && document.getElementById('electrification-controls') !== null;
+    && document.getElementById('electrification-stations') !== null;
+let activeSidePanel = 'scenario';
 let pvLayer;
 let gridLineLayers = {};
 let gridTransformerLayers = {};
@@ -131,93 +132,50 @@ function getConsumptionColor(value) {
            value > 1000000 ? '#dadaeb' : value > 0 ? '#f2f0f7' : '#f0f0f0';
 }
 
-// // Styling Function
-// function style(feature) {
-//     const val = currentMetric === 'gas' ? feature.properties.p6_gasm3_2023 : feature.properties.p6_kwh_2023;
-//     return { 
-//         fillColor: getColor(val, currentMetric), 
-//         weight: 0.8, 
-//         opacity: 0.4, 
-//         color: '#ffffff', 
-//         fillOpacity: 0.55 
-//     };
-// }
-
-// Styling Function
-// Function to create a dynamic striped pattern for a specific postcode
-function createDynamicPattern(pc, colorActual, colorSim) {
-    let defs = document.querySelector('svg defs');
-    if (!defs) {
-        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        svg.setAttribute("style", "height:0; width:0; position:absolute;");
-        defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
-        svg.appendChild(defs);
-        document.body.insertBefore(svg, document.body.firstChild);
-    }
-
-    const patternId = `pattern-${pc.replace(/\s+/g, '')}`;
-    let pattern = document.getElementById(patternId);
-
-    // Create or update the pattern
-    if (!pattern) {
-        pattern = document.createElementNS("http://www.w3.org/2000/svg", "pattern");
-        pattern.setAttribute("id", patternId);
-        pattern.setAttribute("patternUnits", "userSpaceOnUse");
-        pattern.setAttribute("width", "10");
-        pattern.setAttribute("height", "10");
-        pattern.setAttribute("patternTransform", "rotate(45)");
-        defs.appendChild(pattern);
-    }
-
-    pattern.innerHTML = `
-        <rect width="10" height="10" fill="${colorActual}"></rect>
-        <rect width="5" height="10" fill="${colorSim}"></rect>
-    `;
-
-    return patternId;
+function pc6Value(properties) {
+    return Number(currentMetric === 'gas' ? properties.p6_gasm3_2023 : properties.p6_kwh_2023) || 0;
 }
 
-// Updated Styling Function
 function style(feature) {
-    const pc = feature.properties.postcode6;
-    const scenario = postcodeScenarios[pc] || { gas: 1.0, pv: 1.0, modified: false };
-    
-    // 1. Get Actual Value and Color
-    const actualVal = currentMetric === 'gas' ? feature.properties.p6_gasm3_2023 : feature.properties.p6_kwh_2023;
-    const colorActual = getColor(actualVal, currentMetric);
-
-    // 2. Get Simulated Value and Color
-    const simVal = getCalculatedValue(feature, currentMetric);
-    const colorSim = getColor(simVal, currentMetric);
-
-    let styleObj = {
+    const styleObj = {
         weight: 0.8,
         opacity: 0.4,
         color: '#ffffff',
-        fillOpacity: 0.7
+        fillOpacity: 0.62,
+        fillColor: getColor(pc6Value(feature.properties), currentMetric)
     };
-
-    if (scenario.modified) {
-        // Create a unique pattern for this specific change
-        const patternId = createDynamicPattern(pc, colorActual, colorSim);
-        
-        styleObj.fillColor = `url(#${patternId})`;
-        styleObj.fillOpacity = 1.0; // Pattern needs full opacity to see colors clearly
-        styleObj.weight = 2;
-        styleObj.color = colorSim; // Border follows the new simulation color
-        styleObj.opacity = 1.0;
-    } else {
-        styleObj.fillColor = colorActual;
-    }
-
     if (hasElectrificationPanel
-        && electrificationSelection.has(ElectrificationScenario.normalizePostcode(pc))) {
-        styleObj.weight = 3;
-        styleObj.color = '#6c2eb9';
-        styleObj.opacity = 1.0;
+        && electrificationSelection.has(
+            ElectrificationScenario.normalizePostcode(feature.properties.postcode6))) {
+        styleObj.weight = 3.5;
+        styleObj.color = '#5b3fd6';
+        styleObj.opacity = 1;
+        styleObj.fillOpacity = 0.85;
     }
-
     return styleObj;
+}
+
+function pc6Tooltip(layer) {
+    const properties = layer.feature.properties;
+    const unit = currentMetric === 'gas' ? 'm³ gas' : 'kWh';
+    return `<strong>${escapeHtml(properties.postcode6)}</strong><br>`
+        + `${Math.round(pc6Value(properties)).toLocaleString('nl-NL')} ${unit}`;
+}
+
+// The side panel shows either the scenario or the details of a clicked map feature.
+function showSidePanel(name) {
+    activeSidePanel = name;
+    document.querySelectorAll('[data-side-panel]').forEach((tab) => {
+        const selected = tab.dataset.sidePanel === name;
+        tab.setAttribute('aria-selected', String(selected));
+        const panel = document.getElementById(tab.getAttribute('aria-controls'));
+        if (panel) panel.hidden = !selected;
+    });
+}
+
+function openFeaturePanel() {
+    showSidePanel('details');
+    return document.getElementById('panel-content');
 }
 
 function pvStyle(feature) {
@@ -670,6 +628,7 @@ function setActiveMapLayer(fitActive = false) {
         }
     }
     if (activeLayerName === 'pc6' && pc6Layer) pc6Layer.setStyle(style);
+    document.body.dataset.postcodeLayer = String(activeLayerName === 'pc6');
     updateGridVisibilityPanel();
     updateHeatVisibilityPanel();
     refreshLayerStatus();
@@ -727,7 +686,7 @@ async function loadMap() {
                         pc6Layer.resetStyle(e.target);
                     },
                     click: (e) => {
-                        if (hasElectrificationPanel && electrificationPicking()) {
+                        if (hasElectrificationPanel && activeSidePanel === 'scenario') {
                             toggleElectrificationPostcode(feature.properties.postcode6);
                             return;
                         }
@@ -737,10 +696,15 @@ async function loadMap() {
                 });
             }
         });
+        pc6Layer.bindTooltip(pc6Tooltip, { sticky: true, className: 'map-tooltip' });
         pc6Layer.addTo(map);
 
         if (data.features.length > 0) {
-            map.fitBounds(pc6Layer.getBounds());
+            // Keep the area clear of the floating boxes on a wide screen.
+            const left = window.matchMedia('(max-width: 760px)').matches ? 10 : 284;
+            map.fitBounds(pc6Layer.getBounds(), {
+                paddingTopLeft: [left, 10], paddingBottomRight: [10, 10]
+            });
         }
     } catch (e) {
         console.error('PC6 data load failed:', e);
@@ -995,22 +959,24 @@ async function loadMap() {
 
 // Search Logic
 function searchPostcode() {
-    const input = document.getElementById('search-input').value.replace(/\s+/g, '').toUpperCase();
-    let found = false;
-
+    const field = document.getElementById('search-input');
+    const input = field.value.replace(/\s+/g, '').toUpperCase();
     if (!pc6Layer) return;
-
-    pc6Layer.eachLayer((layer) => {
-        const pc = (layer.feature.properties.postcode6 || "").replace(/\s+/g, '').toUpperCase();
-        if (pc === input) {
-            found = true;
-            updateSidePanel(layer.feature.properties);
-            map.fitBounds(layer.getBounds(), { padding: [40, 40] });
-            layer.setStyle({weight: 3, color: '#1e272e', fillOpacity: 0.8});
-        }
-    });
-
-    if (!found) alert("Record not found.");
+    const layer = pc6Layer.getLayers().find((candidate) => (
+        String(candidate.feature.properties.postcode6 || '').replace(/\s+/g, '').toUpperCase() === input
+    ));
+    field.setCustomValidity(layer ? '' : 'This postcode is not on the map.');
+    if (!layer) {
+        field.reportValidity();
+        return;
+    }
+    map.fitBounds(layer.getBounds(), { padding: [40, 40], maxZoom: 17 });
+    if (hasElectrificationPanel && activeSidePanel === 'scenario') {
+        addElectrificationPostcode(input);
+        return;
+    }
+    updateSidePanel(layer.feature.properties);
+    layer.setStyle({ weight: 3, color: '#1e272e', fillOpacity: 0.8 });
 }
 
 // Update Legend
@@ -1125,468 +1091,41 @@ function updateLegend() {
     legend.addTo(map);
 }
 
-// Global object to store local overrides
-// Format: { "1811AA": { gas: 0.5, pv: 2.0 }, ... }
-let postcodeScenarios = {};
-let selectedScenarioPostcode = null;
-let selectedScenarioProperties = null;
-let scenarioDraft = { gas: 1.0, pv: 1.0, modified: false };
-let scenarioRunning = false;
-let selectedTransformerProfileSource = null;
-let transformerProfileRunning = false;
-let transformerProfileResult = null;
-let activeTransformerProfileStage = 'lv_mv';
-let preferredTransformerProfileId = null;
-let transformerProfileHighlightLayer = null;
-
-function getActiveScenario() {
-    return selectedScenarioPostcode
-        ? postcodeScenarios[selectedScenarioPostcode]
-        : scenarioDraft;
-}
-
-function updateScenarioControls() {
-    const scenario = getActiveScenario();
-    const target = document.getElementById('scenario-target');
-    const targetValue = document.getElementById('scenario-target-value');
-    const runButton = document.getElementById('run-sim-btn');
-
-    document.getElementById('input-gas').value = scenario.gas * 100;
-    document.getElementById('input-pv').value = scenario.pv * 100;
-    document.getElementById('pct-gas').innerText = `${Math.round(scenario.gas * 100)}%`;
-    document.getElementById('pct-pv').innerText = `${Math.round(scenario.pv * 100)}%`;
-
-    target.dataset.state = selectedScenarioPostcode ? 'selected' : 'empty';
-    targetValue.innerText = selectedScenarioPostcode || 'No PC6 selected';
-    runButton.disabled = !selectedScenarioPostcode || scenarioRunning;
-    runButton.title = selectedScenarioPostcode
-        ? `Run scenario for ${selectedScenarioPostcode}`
-        : 'Select a PC6 feature or search for a postcode before running';
-}
-
-function selectScenarioTarget(prop) {
-    const pc = prop.postcode6;
-    if (!postcodeScenarios[pc]) {
-        postcodeScenarios[pc] = { ...scenarioDraft };
-    }
-    selectedScenarioPostcode = pc;
-    selectedScenarioProperties = prop;
-    selectTransformerProfileSource({ type: 'pc6', id: pc, label: pc });
-    updateScenarioControls();
-}
-
-function selectScenarioTargetByPc6(pc6Id) {
-    if (!pc6Layer || !pc6Id) return;
-    const normalized = String(pc6Id).replace(/\s+/g, '').toUpperCase();
-    pc6Layer.eachLayer((layer) => {
-        const properties = layer.feature?.properties || {};
-        const candidate = String(properties.postcode6 || '')
-            .replace(/\s+/g, '')
-            .toUpperCase();
-        if (candidate === normalized) selectScenarioTarget(properties);
-    });
-}
-
-function initializeScenarioControls() {
-    document.getElementById('input-gas').addEventListener('input', (event) => {
-        const scenario = getActiveScenario();
-        scenario.gas = event.target.value / 100;
-        scenario.modified = true;
-        document.getElementById('pct-gas').innerText = `${event.target.value}%`;
-        if (selectedScenarioProperties) refreshVisuals(selectedScenarioProperties);
-    });
-
-    document.getElementById('input-pv').addEventListener('input', (event) => {
-        const scenario = getActiveScenario();
-        scenario.pv = event.target.value / 100;
-        scenario.modified = true;
-        document.getElementById('pct-pv').innerText = `${event.target.value}%`;
-        if (selectedScenarioProperties) refreshVisuals(selectedScenarioProperties);
-    });
-
-    document.getElementById('run-sim-btn').addEventListener('click', () => {
-        if (!selectedScenarioPostcode) return;
-        runPythonSimulation(
-            selectedScenarioPostcode,
-            postcodeScenarios[selectedScenarioPostcode]
-        );
-    });
-
-    updateScenarioControls();
-}
-
-function resetTransformerProfileOutput({ keepPreferredTarget = false } = {}) {
-    transformerProfileResult = null;
-    activeTransformerProfileStage = 'lv_mv';
-    if (!keepPreferredTarget) preferredTransformerProfileId = null;
-    const output = document.getElementById('transformer-profile-output');
-    output.hidden = true;
-    if (transformerProfileChart) {
-        transformerProfileChart.destroy();
-        transformerProfileChart = null;
-    }
-    clearTransformerProfileHighlight();
-}
-
-function clearTransformerProfileHighlight() {
-    if (transformerProfileHighlightLayer && map.hasLayer(transformerProfileHighlightLayer)) {
-        map.removeLayer(transformerProfileHighlightLayer);
-    }
-    transformerProfileHighlightLayer = null;
-}
-
-function highlightTransformerProfileTarget(target) {
-    clearTransformerProfileHighlight();
-    const transformerType = target.transformerLevel === 'mv_hv_transformer' ? 'mv_hv' : 'lv_mv';
-    const group = gridTransformerLayers[transformerType];
-    if (!group) return;
-    let matchedLayer = null;
-    group.eachLayer((layer) => {
-        if (String(layer.feature?.properties?.component_id || '') === target.id) {
-            matchedLayer = layer;
-        }
-    });
-    if (!matchedLayer?.getLatLng) return;
-    transformerProfileHighlightLayer = L.circleMarker(matchedLayer.getLatLng(), {
-        radius: transformerType === 'mv_hv' ? 15 : 13,
-        color: '#151515',
-        weight: 4,
-        fillColor: '#f5c542',
-        fillOpacity: 0.92,
-        interactive: false
-    }).addTo(map);
-    transformerProfileHighlightLayer.bringToFront();
-}
-
-function setTransformerProfileStatus(message = '', state = '') {
-    const status = document.getElementById('transformer-profile-status');
-    status.innerText = message;
-    if (state) status.dataset.state = state;
-    else delete status.dataset.state;
-}
-
-function updateTransformerProfileControls() {
-    const sourceContainer = document.getElementById('transformer-profile-source');
-    const sourceValue = document.getElementById('transformer-profile-source-value');
-    const loadButton = document.getElementById('load-transformer-profiles-btn');
-    const source = selectedTransformerProfileSource;
-
-    sourceContainer.dataset.state = source ? 'selected' : 'empty';
-    sourceValue.innerText = source?.id || 'No supported area selected';
-    sourceValue.title = source?.label || '';
-    loadButton.disabled = !source || transformerProfileRunning;
-    loadButton.innerText = transformerProfileRunning
-        ? 'CALCULATING...'
-        : 'CALCULATE PROFILES';
-
-}
-
-function selectTransformerProfileSource(source) {
-    let normalized;
-    try {
-        normalized = TransformerProfiles.normalizeSource(source);
-    } catch (error) {
-        console.warn('Unsupported transformer profile source:', error);
-        return;
-    }
-    const previousKey = selectedTransformerProfileSource
-        ? `${selectedTransformerProfileSource.type}:${selectedTransformerProfileSource.id}`
-        : '';
-    const nextKey = `${normalized.type}:${normalized.id}`;
-    selectedTransformerProfileSource = normalized;
-    if (previousKey !== nextKey) {
-        resetTransformerProfileOutput();
-        setTransformerProfileStatus();
-    }
-    updateTransformerProfileControls();
-}
-
-// The reverse proxy limits requests to the policy API and answers 429 above the limit.
-const RATE_LIMIT_MESSAGE = 'Too many requests. Please wait a moment and try again.';
-
-function transformerProfileError(payload, status) {
-    if (status === 429) return RATE_LIMIT_MESSAGE;
-    const detail = payload?.detail;
-    if (typeof detail === 'string' && detail) return detail;
-    if (detail && typeof detail === 'object') {
-        if (typeof detail.message === 'string') return detail.message;
-        if (typeof detail.code === 'string') return detail.code.replaceAll('_', ' ');
-    }
-    return `Transformer profile request failed (${status}).`;
-}
-
-function renderTransformerProfileChart(target) {
-    const data = TransformerProfiles.chartData(target);
-    const canvas = document.getElementById('transformer-profile-canvas');
-    if (transformerProfileChart) transformerProfileChart.destroy();
-    transformerProfileChart = new Chart(canvas.getContext('2d'), {
-        type: 'line',
-        data: {
-            datasets: [
-                {
-                    label: 'Demand',
-                    data: data.demand,
-                    borderColor: '#2980b9',
-                    borderWidth: 2,
-                    pointRadius: 0
-                },
-                {
-                    label: 'Production',
-                    data: data.production,
-                    borderColor: '#d97706',
-                    borderWidth: 2,
-                    pointRadius: 0
-                },
-                {
-                    label: 'Net',
-                    data: data.net,
-                    borderColor: '#1e272e',
-                    borderWidth: 2,
-                    pointRadius: 0
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            animation: false,
-            normalized: true,
-            parsing: false,
-            interaction: { mode: 'index', intersect: false },
-            scales: {
-                x: {
-                    type: 'time',
-                    time: { unit: 'hour', displayFormats: { hour: 'HH:mm' } },
-                    ticks: { font: { size: 8 }, maxRotation: 0 }
-                },
-                y: {
-                    title: { display: true, text: 'kW', font: { size: 9 } },
-                    ticks: { font: { size: 8 } }
-                }
-            },
-            plugins: {
-                decimation: {
-                    enabled: true,
-                    algorithm: 'lttb',
-                    samples: 1000
-                },
-                legend: {
-                    position: 'top',
-                    labels: { boxWidth: 10, font: { size: 9 } }
-                }
-            }
-        }
-    });
-}
-
-function renderTransformerProfileTarget(target) {
-    const summary = document.getElementById('transformer-profile-summary');
-    const mode = transformerProfileResult.aggregationMode
-        .replace('two_stage_', '')
-        .replaceAll('_', ' ');
-    const contributorCounts = target.raw.contributor_counts || {};
-    const contributorTotal = (
-        Number(contributorCounts.consumption_pc6 || 0)
-        + Number(contributorCounts.pv_cbs_buurt || 0)
-    );
-    summary.innerHTML = `
-        <span>${target.points.length} × ${escapeHtml(transformerProfileResult.resolution)}</span>
-        <span>${contributorTotal.toLocaleString('nl-NL')} contributors</span>
-        <strong>${escapeHtml(mode)}<br>Datacompleetheid ${transformerProfileResult.datacompleetheid}/3</strong>
-    `;
-    renderTransformerProfileChart(target);
-    highlightTransformerProfileTarget(target);
-}
-
-function renderTransformerProfileStage(preferredId = null) {
-    if (!transformerProfileResult) return;
-    document.querySelectorAll('[data-profile-stage]').forEach((button) => {
-        button.setAttribute(
-            'aria-pressed',
-            String(button.dataset.profileStage === activeTransformerProfileStage)
-        );
-    });
-
-    const targets = transformerProfileResult.stages[activeTransformerProfileStage].targets;
-    const select = document.getElementById('transformer-profile-select');
-    select.innerHTML = targets.map((target) => (
-        `<option value="${escapeHtml(target.id)}">${escapeHtml(target.label)}</option>`
-    )).join('');
-    const matchingId = targets.some((target) => target.id === preferredId)
-        ? preferredId
-        : targets[0].id;
-    select.value = matchingId;
-    renderTransformerProfileTarget(
-        targets.find((target) => target.id === matchingId) || targets[0]
-    );
-}
-
-function focusLoadedTransformerProfile(transformerId, transformerType) {
-    preferredTransformerProfileId = String(transformerId || '');
-    if (!transformerProfileResult || !preferredTransformerProfileId) return;
-    const requestedStage = transformerType === 'mv_hv' ? 'mv_hv' : 'lv_mv';
-    const targets = transformerProfileResult.stages[requestedStage].targets;
-    if (!targets.some((target) => target.id === preferredTransformerProfileId)) return;
-    activeTransformerProfileStage = requestedStage;
-    renderTransformerProfileStage(preferredTransformerProfileId);
-}
-
-async function loadTransformerProfiles() {
-    if (!selectedTransformerProfileSource || transformerProfileRunning) return;
-    let request;
-    try {
-        request = TransformerProfiles.buildRequest(selectedTransformerProfileSource);
-    } catch (error) {
-        setTransformerProfileStatus(error.message, 'error');
-        return;
-    }
-
-    transformerProfileRunning = true;
-    resetTransformerProfileOutput({ keepPreferredTarget: true });
-    updateTransformerProfileControls();
-    setTransformerProfileStatus('Calculating transformer profiles...');
-    try {
-        const response = await fetch(request.url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' }
-        });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(transformerProfileError(payload, response.status));
-        if (
-            selectedTransformerProfileSource?.type !== request.source.type ||
-            selectedTransformerProfileSource?.id !== request.source.id
-        ) {
-            throw new Error('The selected map feature changed while profiles were calculated.');
-        }
-        transformerProfileResult = TransformerProfiles.normalizeResponse(
-            payload,
-            request.source.id
-        );
-        activeTransformerProfileStage = 'lv_mv';
-        document.getElementById('transformer-profile-output').hidden = false;
-        renderTransformerProfileStage(preferredTransformerProfileId);
-        setTransformerProfileStatus(
-            `${transformerProfileResult.sourceFeatureId} profiles calculated.`
-        );
-    } catch (error) {
-        console.error('Transformer profile calculation failed:', error);
-        setTransformerProfileStatus(error.message, 'error');
-    } finally {
-        transformerProfileRunning = false;
-        updateTransformerProfileControls();
-    }
-}
-
-function initializeTransformerProfileControls() {
-    document.getElementById('load-transformer-profiles-btn')
-        .addEventListener('click', loadTransformerProfiles);
-    document.querySelectorAll('[data-profile-stage]').forEach((button) => {
-        button.addEventListener('click', () => {
-            if (!transformerProfileResult) return;
-            activeTransformerProfileStage = button.dataset.profileStage;
-            renderTransformerProfileStage();
-        });
-    });
-    document.getElementById('transformer-profile-select').addEventListener('change', (event) => {
-        if (!transformerProfileResult) return;
-        const targets = transformerProfileResult.stages[activeTransformerProfileStage].targets;
-        const target = targets.find((candidate) => candidate.id === event.target.value);
-        if (target) renderTransformerProfileTarget(target);
-    });
-    updateTransformerProfileControls();
-}
-
-
-function getCalculatedValue(feature, metric) {
-    const pc = feature.properties.postcode6;
-    const scenario = postcodeScenarios[pc] || { gas: 1.0, pv: 1.0 };
-    
-    const origGas = feature.properties.p6_gasm3_2023 || 0;
-    const origElec = feature.properties.p6_kwh_2023 || 0;
-    const origPV = feature.properties.p6_kwh_productie_2023 || 0;
-
-    if (metric === 'gas') return origGas * scenario.gas;
-    
-    if (metric === 'pv') return origPV * scenario.pv;
-
-    if (metric === 'elec') {
-        const gasSaved = origGas * (1 - scenario.gas);
-        return origElec + (gasSaved * 3); // Heat pump transition factor
-        // TODO replace func 
-    }
-}
-
 function updateSidePanel(prop) {
-    const pc = prop.postcode6;
-    
-    selectScenarioTarget(prop);
-    const s = postcodeScenarios[pc];
-
-    const actualGas = prop.p6_gasm3_2023 || 0;
-    const actualElec = prop.p6_kwh_2023 || 0;
-    const actualPV = prop.p6_kwh_productie_2023 || 0;
-
-    const scenarioGas = getCalculatedValue({properties: prop}, 'gas');
-    const scenarioElec = getCalculatedValue({properties: prop}, 'elec');
-    const scenarioPV = getCalculatedValue({properties: prop}, 'pv');
-    
-    const formatNum = (val) => Math.round(val).toLocaleString('nl-NL');
-    const simActiveClass = s.modified ? "active" : "";
+    const formatNum = (value) => Math.round(value || 0).toLocaleString('nl-NL');
     const completeness = Number(prop.datacompleetheid ?? 2);
     const completenessLabel = prop.datacompleetheid_label || 'redelijke betrouwbaarheid';
     const sourceLabel = pc6LayerSource === 'geoserver_wfs'
         ? 'GeoServer WFS' : 'Static GeoJSON fallback';
 
-    document.getElementById('panel-content').innerHTML = `
-        <div class="pc6-header">${pc}</div>
-        
-        <div class="data-grid">
-            <div class="data-column">
-                <div class="column-header">Actual (2023)</div>
-                <div class="data-group">
-                    <div class="data-label">Gas</div>
-                    <div class="data-value">${formatNum(actualGas)} m³</div>
-                </div>
-                <div class="data-group">
-                    <div class="data-label">Electricity</div>
-                    <div class="data-value">${formatNum(actualElec)} kWh</div>
-                </div>
-                <div class="data-group">
-                    <div class="data-label">PV Yield</div>
-                    <div class="data-value">${formatNum(actualPV)} kWh</div>
-                </div>
-            </div>
-
-            <div class="data-column sim-column ${simActiveClass}" id="sim-col">
-                <div class="column-header">Simulated</div>
-                <div class="data-group">
-                    <div class="data-label">Gas</div>
-                    <div class="data-value sim-value" id="val-sim-gas">${formatNum(scenarioGas)} m³</div>
-                </div>
-                <div class="data-group">
-                    <div class="data-label">Electricity</div>
-                    <div class="data-value sim-value" id="val-sim-elec">${formatNum(scenarioElec)} kWh</div>
-                </div>
-                <div class="data-group">
-                    <div class="data-label">PV Yield</div>
-                    <div class="data-value sim-value" id="val-sim-pv">${formatNum(scenarioPV)} kWh</div>
-                </div>
-            </div>
+    openFeaturePanel().innerHTML = `
+        <div class="pc6-header">${escapeHtml(prop.postcode6)}</div>
+        <div class="column-header">Per year (2023)</div>
+        <div class="data-group">
+            <div class="data-label">Gas</div>
+            <div class="data-value">${formatNum(prop.p6_gasm3_2023)} m³</div>
         </div>
-
-        <div style="margin-top:40px; font-size:9px; color:var(--text-muted); line-height:1.5;">
-            <strong>METHODOLOGY</strong><br>
-            Geometry: CBS 2021 PC6 Boundaries.<br>
-            Energy: VNG (CBS) Energy Statistics 2023.<br>
-            Source: ${sourceLabel}.
+        <div class="data-group">
+            <div class="data-label">Electricity</div>
+            <div class="data-value">${formatNum(prop.p6_kwh_2023)} kWh</div>
+        </div>
+        <div class="data-group">
+            <div class="data-label">PV yield</div>
+            <div class="data-value">${formatNum(prop.p6_kwh_productie_2023)} kWh</div>
         </div>
 
         <div class="feature-quality" data-level="${completeness}">
             <span class="quality-score">${completeness}/3</span>
-            <span><strong>Datacompleetheid</strong><br>${completenessLabel}</span>
+            <span><strong>Datacompleetheid</strong><br>${escapeHtml(completenessLabel)}</span>
+        </div>
+
+        <div class="pv-provenance">
+            <strong>METHODOLOGY</strong><br>
+            Geometry: CBS 2021 PC6 boundaries.<br>
+            Energy: VNG (CBS) energy statistics 2023.<br>
+            Source: ${sourceLabel}.
         </div>
     `;
-
 }
 
 function escapeHtml(value) {
@@ -1606,15 +1145,8 @@ function updatePvSidePanel(prop) {
     const completeness = Number(prop.datacompleetheid ?? 0);
     const label = escapeHtml(prop.datacompleetheid_label || 'not assessed');
     const reason = escapeHtml(prop.completeness_reason || 'No quality explanation available.');
-    if (prop.cbs_buurt_code) {
-        selectTransformerProfileSource({
-            type: 'cbs_buurt',
-            id: prop.cbs_buurt_code,
-            label: prop.buurt_name || prop.cbs_buurt_code
-        });
-    }
 
-    document.getElementById('panel-content').innerHTML = `
+    openFeaturePanel().innerHTML = `
         <div class="pc6-header">${escapeHtml(prop.buurt_name)}</div>
         <div class="feature-identifier">${escapeHtml(prop.cbs_buurt_code)}</div>
 
@@ -1669,7 +1201,7 @@ function updateEvSidePanel(prop) {
     const formatNum = (value, digits = 0) => value == null
         ? 'Unknown'
         : Number(value).toLocaleString('nl-NL', { maximumFractionDigits: digits });
-    document.getElementById('panel-content').innerHTML = `
+    openFeaturePanel().innerHTML = `
         <div class="pc6-header">Public EV charger</div>
         <div class="feature-identifier">${escapeHtml(prop.address || prop.source_feature_id)}</div>
         <div class="data-grid grid-component-grid">
@@ -1711,7 +1243,7 @@ function updateConsumptionSidePanel(prop) {
         ? 'Not available at this spatial level'
         : `${Number(value).toLocaleString('nl-NL', { maximumFractionDigits: 0 })} kWh/year`;
     const unitType = String(prop.spatial_unit_type || '').toUpperCase();
-    document.getElementById('panel-content').innerHTML = `
+    openFeaturePanel().innerHTML = `
         <div class="pc6-header">${escapeHtml(prop.name)}</div>
         <div class="feature-identifier">${escapeHtml(prop.spatial_unit_code)} · ${escapeHtml(unitType)}</div>
         <div class="data-grid consumption-grid">
@@ -1755,7 +1287,7 @@ function updateGridLineSidePanel(prop) {
     const length = prop.length_km == null
         ? 'Unknown'
         : `${Number(prop.length_km).toLocaleString('nl-NL', { maximumFractionDigits: 3 })} km`;
-    document.getElementById('panel-content').innerHTML = `
+    openFeaturePanel().innerHTML = `
         <div class="pc6-header">Grid line</div>
         <div class="feature-identifier">${escapeHtml(prop.component_id)}</div>
         <div class="data-grid grid-component-grid">
@@ -1792,8 +1324,7 @@ function updateGridTransformerSidePanel(prop) {
     const rating = prop.rated_power_kva == null
         ? 'Unknown'
         : `${Number(prop.rated_power_kva).toLocaleString('nl-NL')} kVA`;
-    focusLoadedTransformerProfile(prop.component_id, prop.transformer_type);
-    document.getElementById('panel-content').innerHTML = `
+    openFeaturePanel().innerHTML = `
         <div class="pc6-header">Grid transformer</div>
         <div class="feature-identifier">${escapeHtml(prop.component_id)}</div>
         <div class="data-grid grid-component-grid">
@@ -1843,8 +1374,7 @@ function formatReachShare(value) {
 
 function updateGridReachSidePanel(prop, level) {
     if (prop.assignment_status === 'unavailable') {
-        selectScenarioTargetByPc6(prop.pc6_id);
-        document.getElementById('panel-content').innerHTML = `
+        openFeaturePanel().innerHTML = `
             <div class="pc6-header">${escapeHtml(prop.pc6_id)}</div>
             <div class="feature-identifier">${escapeHtml(level)} transformer reach</div>
             <div class="compact-value">Grid could not determine the ${escapeHtml(level)} station for this PC6.</div>
@@ -1857,7 +1387,6 @@ function updateGridReachSidePanel(prop, level) {
         return;
     }
     const shares = parseReachShares(prop.ranked_shares ?? prop.ranked_shares_json);
-    selectScenarioTargetByPc6(prop.pc6_id);
     const dominantName = prop.dominant_transformer_name || prop.dominant_transformer_id;
     const runnerUpName = prop.runner_up_transformer_name || prop.runner_up_transformer_id;
     const matchedLength = prop.matched_lv_cable_length_m == null
@@ -1880,7 +1409,7 @@ function updateGridReachSidePanel(prop, level) {
         </div>
     `).join('');
 
-    document.getElementById('panel-content').innerHTML = `
+    openFeaturePanel().innerHTML = `
         <div class="pc6-header">${escapeHtml(prop.pc6_id)}</div>
         <div class="feature-identifier">${escapeHtml(level)} transformer reach</div>
         <div class="data-grid grid-component-grid">
@@ -1953,13 +1482,12 @@ function capacityDirectionMarkup(prop, direction, label) {
 }
 
 function updateGridCapacitySidePanel(prop) {
-    selectScenarioTargetByPc6(prop.pc6_id);
     const available = prop.assignment_status === 'available';
     const split = available && voedingsgebiedId(prop) === null;
     const congestionLink = prop.congestion_url && /^https:\/\//.test(prop.congestion_url)
         ? `<a href="${escapeHtml(prop.congestion_url)}" target="_blank" rel="noopener">Congestie-informatie ${escapeHtml(prop.rnb || '')}</a><br>`
         : '';
-    document.getElementById('panel-content').innerHTML = `
+    openFeaturePanel().innerHTML = `
         <div class="pc6-header">${escapeHtml(prop.pc6_id)}</div>
         <div class="feature-identifier">Voedingsgebied (capaciteitskaart)</div>
         ${split ? '<div class="compact-value">Afname en teruglevering vallen onder verschillende voedingsgebieden, of één richting ontbreekt.</div>' : ''}
@@ -1991,7 +1519,7 @@ function updateWindTurbineSidePanel(prop) {
     const capacityFactor = prop.modeled_capacity_factor == null
         ? 'Not available'
         : `${(Number(prop.modeled_capacity_factor) * 100).toFixed(1)}%`;
-    document.getElementById('panel-content').innerHTML = `
+    openFeaturePanel().innerHTML = `
         <div class="pc6-header">Wind turbine</div>
         <div class="feature-identifier">${escapeHtml(prop.feature_id)}</div>
         <div class="data-grid grid-component-grid">
@@ -2041,7 +1569,7 @@ function updateHeatSidePanel(layerId, prop) {
         </div>
     `).join('');
     const evidenceStatus = String(prop.evidence_status || 'Not available').replaceAll('_', ' ');
-    document.getElementById('panel-content').innerHTML = `
+    openFeaturePanel().innerHTML = `
         <div class="pc6-header">${escapeHtml(config.title)}</div>
         <div class="feature-identifier">${escapeHtml(prop.feature_id)}</div>
         <div class="data-grid grid-component-grid">
@@ -2057,25 +1585,6 @@ function updateHeatSidePanel(layerId, prop) {
     `;
 }
 
-function refreshVisuals(originalProps) {
-    // This forces Leaflet to re-calculate the styles and patterns
-    if (pc6Layer) pc6Layer.setStyle(style);
-
-    const simulatedColumn = document.getElementById('sim-col');
-    if (!simulatedColumn) return;
-    simulatedColumn.classList.add('active');
-    
-    const scenarioGas = getCalculatedValue({properties: originalProps}, 'gas');
-    const scenarioElec = getCalculatedValue({properties: originalProps}, 'elec');
-    const scenarioPV = getCalculatedValue({properties: originalProps}, 'pv');
-    const formatNum = (val) => Math.round(val).toLocaleString('nl-NL');
-    
-    document.getElementById('val-sim-gas').innerText = formatNum(scenarioGas) + " m³";
-    document.getElementById('val-sim-elec').innerText = formatNum(scenarioElec) + " kWh";
-    document.getElementById('val-sim-pv').innerText = formatNum(scenarioPV) + " kWh";
-}
-
-// Keep your listeners but ensure they are correctly mapped
 document.getElementById('search-btn').addEventListener('click', searchPostcode);
 document.getElementById('search-input').addEventListener('keypress', (e) => {
     if (e.key === 'Enter') searchPostcode();
@@ -2106,182 +1615,16 @@ document.querySelectorAll('[data-heat-view]').forEach((checkbox) => {
     });
 });
 
-let energyChart = null;
-let transformerProfileChart = null;
-let lastCsvData = null; // Store data to allow re-rendering in the popup
-
-async function runPythonSimulation(postcode, scenario) {
-    const btn = document.getElementById('run-sim-btn');
-    const output = document.getElementById('simulation-output');
-    const graphContainer = document.getElementById('graph-container');
-    const titleElement = output.querySelector('.control-label');
-    
-    // UI Feedback: Start
-    btn.innerText = "RUNNING BACKEND...";
-    btn.disabled = true;
-
-    scenarioRunning = true;
-    // Sanitize inputs
-    const pc6 = postcode.replace(/\s+/g, '').toUpperCase();
-    const electrification = (1 - scenario.gas).toFixed(2);
-
-    try {
-        /* 1. CALL THE BACKEND API 
-           Traefik routes /policy-api/ to your policy-tool-backend container.
-           The backend runs the simulation and returns a success JSON.
-        */
-        const apiUrl = `/policy-api/simulate/${pc6}?electrification=${electrification}`;
-        const apiResponse = await fetch(apiUrl);
-        
-        if (apiResponse.status === 429) throw new Error('RATE_LIMITED');
-        if (!apiResponse.ok) {
-            const errorData = await apiResponse.json().catch(() => ({}));
-            console.error("Backend failed:", errorData);
-            throw new Error('BACKEND_ERROR');
-        }
-
-        const apiResult = await apiResponse.json();
-        console.log("Backend simulation complete:", apiResult);
-
-        /* 2. FETCH THE GENERATED FILE 
-           The backend script writes to /app/data/processed/.
-           Docker volume shares this with Frontend at /usr/share/nginx/html/dashboard/processed/.
-           Since this JS is running at [hostname]/dashboard/, we use the relative path 'processed/'.
-        */
-        const filePath = `processed/pc6_profile_${pc6}.csv`;
-        
-        // Use a timestamp cache-buster to ensure we don't load an old version of the CSV
-        const fileResponse = await fetch(`${filePath}?t=${new Date().getTime()}`);
-        
-        if (!fileResponse.ok) {
-            console.error("File found in volume but failed to fetch:", filePath);
-            throw new Error('FILE_SYNC_ERROR');
-        }
-        
-        // Save to global variable (assuming lastCsvData is declared elsewhere)
-        lastCsvData = await fileResponse.text();
-
-        /* 3. UPDATE UI AND RENDER
-           Update the title with the specific PC6 and Electrification level.
-        */
-        titleElement.innerHTML = `
-            Result for ${pc6} (${Math.round(electrification * 100)}% Elec)
-            <span class="expand-btn" onclick="openChartModal()" style="cursor:pointer; font-size: 1.2em; margin-left: 10px;">
-                &#128464;
-            </span>
-        `;
-
-        graphContainer.innerHTML = '<canvas id="chartCanvas"></canvas>';
-            output.hidden = false;
-            renderEnergyChart('chartCanvas', lastCsvData, false);
-
-    } catch (err) {
-        console.error("Simulation Flow Error:", err);
-        const messages = {
-            RATE_LIMITED: RATE_LIMIT_MESSAGE,
-            BACKEND_ERROR: 'The simulation script failed.'
-        };
-        alert(`Error: ${messages[err.message] || 'Could not retrieve simulation results.'}`);
-    } finally {
-        // Reset UI state
-        scenarioRunning = false;
-        btn.innerText = "RUN SCENARIO";
-        updateScenarioControls();
-    }
-}
-
-// Reusable Charting Function
-function renderEnergyChart(canvasId, csvData, isModal = false) {
-    const rows = csvData.trim().split('\n').slice(1);
-    const labels = [];
-    const datasets = { gross: [], pv: [], net: [], heat: [], hp: [], gas: [] };
-
-    rows.forEach(row => {
-        const cols = row.split(',');
-        labels.push(cols[0]); // timestamp
-        datasets.gross.push(parseFloat(cols[1]));
-        datasets.pv.push(parseFloat(cols[2]));
-        datasets.net.push(parseFloat(cols[3]));
-        datasets.heat.push(parseFloat(cols[4]));
-        datasets.hp.push(parseFloat(cols[5]));
-        datasets.gas.push(parseFloat(cols[6]));
-    });
-
-    const ctx = document.getElementById(canvasId).getContext('2d');
-    
-    // If it's the sidebar chart, destroy previous instance
-    if (!isModal && energyChart) energyChart.destroy();
-
-    const chartInstance = new Chart(ctx, {
-        type: 'line',
-        data: {
-            labels: labels,
-            datasets: [
-                { label: 'Elec Gross', data: datasets.gross, borderColor: '#3498db', borderWidth: 1, pointRadius: 0 },
-                { label: 'PV Gen', data: datasets.pv, borderColor: '#f1c40f', borderWidth: 1, pointRadius: 0 },
-                { label: 'Elec Net', data: datasets.net, borderColor: '#2c3e50', borderWidth: 2, pointRadius: 0 },
-                { label: 'Heat Demand', data: datasets.heat, borderColor: '#e67e22', borderWidth: 1, pointRadius: 0 },
-                { label: 'HP Input', data: datasets.hp, borderColor: '#9b59b6', borderWidth: 1, pointRadius: 0 },
-                { label: 'Gas Input', data: datasets.gas, borderColor: '#e74c3c', borderWidth: 1, pointRadius: 0 }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: {
-                x: {
-                    type: 'time',
-                    time: { unit: 'month', displayFormats: { month: 'M/yy' } },
-                    min: '2026-01-01',
-                    max: '2026-12-31',
-                    ticks: { font: { size: isModal ? 11 : 8 } }
-                }
-            },
-            plugins: {
-                legend: { position: 'top', labels: { boxWidth: 10, font: { size: isModal ? 12 : 9 } } }
-            }
-        }
-    });
-
-    if (!isModal) energyChart = chartInstance;
-    return chartInstance;
-}
-
-function openChartModal() {
-    const modal = document.getElementById('chart-modal');
-    const container = document.getElementById('modal-graph-container');
-    const closeBtn = document.getElementById('close-modal-btn');
-
-    modal.style.display = "block";
-    container.innerHTML = '<canvas id="modalCanvas"></canvas>';
-    
-    // Slight delay to ensure canvas is ready in DOM
-    setTimeout(() => renderEnergyChart('modalCanvas', lastCsvData, true), 50);
-
-    // Define the Close Function
-    const closeModal = () => {
-        modal.style.display = "none";
-        // Remove the keydown listener when modal is closed to save memory
-        document.removeEventListener('keydown', handleEsc);
-    };
-
-    // Setup Exit Listeners (X and ESC)
-    closeBtn.onclick = closeModal;
-
-    const handleEsc = (e) => {
-        if (e.key === "Escape") closeModal();
-    };
-    document.addEventListener('keydown', handleEsc);
-
-    // Optional: Close on background click
-    modal.onclick = (e) => {
-        if (e.target === modal) closeModal();
-    };
-}
-
 // Run
-initializeScenarioControls();
-initializeTransformerProfileControls();
+document.querySelectorAll('[data-side-panel]').forEach((tab) => {
+    tab.addEventListener('click', () => showSidePanel(tab.dataset.sidePanel));
+});
+document.getElementById('search-input').addEventListener('input', (event) => {
+    event.target.setCustomValidity('');
+});
+if (window.matchMedia('(max-width: 760px)').matches) {
+    document.getElementById('controls').removeAttribute('open');
+}
 if (hasElectrificationPanel) {
     initializeElectrificationPanel(() => pc6Layer?.setStyle(style));
 }

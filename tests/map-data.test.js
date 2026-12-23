@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
@@ -102,31 +103,41 @@ test('rejects empty feature collections', () => {
     );
 });
 
-test('keeps congestion controls outside layer-specific details', () => {
+test('keeps the scenario and the layer details in separate panels', () => {
     const frontendDirectory = path.join(__dirname, '..', 'policy-tool-frontend');
     const html = fs.readFileSync(path.join(frontendDirectory, 'index.html'), 'utf8');
     const script = fs.readFileSync(path.join(frontendDirectory, 'script.js'), 'utf8');
-    const featurePanelMatch = html.match(
-        /<section id="feature-panel"[\s\S]*?<\/section>/
-    );
-    const scenarioPanelMatch = html.match(
-        /<section id="scenario-panel"[\s\S]*?<\/section>/
-    );
-    const featurePanel = featurePanelMatch && featurePanelMatch[0];
-    const scenarioPanel = scenarioPanelMatch && scenarioPanelMatch[0];
+    const featurePanel = html.match(/<section id="feature-panel"[\s\S]*?<\/section>/)?.[0];
+    const scenarioPanel = html.match(/<section id="scenario-panel"[\s\S]*?<\/section>/)?.[0];
 
     assert.ok(featurePanel, 'feature panel is present');
     assert.ok(scenarioPanel, 'scenario panel is present');
-    assert.doesNotMatch(featurePanel, /id="run-sim-btn"/);
-    assert.match(scenarioPanel, /id="input-gas"/);
-    assert.match(scenarioPanel, /id="input-pv"/);
-    assert.match(scenarioPanel, /id="run-sim-btn"/);
-    assert.match(scenarioPanel, /id="simulation-output"/);
-    assert.equal((html.match(/id="run-sim-btn"/g) || []).length, 1);
-    assert.doesNotMatch(script, /id="run-sim-btn"/);
-    assert.match(script, /function initializeScenarioControls\(\)/);
+    assert.match(featurePanel, /id="panel-content"/);
+    assert.doesNotMatch(featurePanel, /electrification/);
+    ['scenario-panel', 'feature-panel'].forEach((id) => assert.match(html, new RegExp(`aria-controls="${id}"`)));
+    // Every details function opens the details panel first.
+    assert.equal((script.match(/getElementById\('panel-content'\)/g) || []).length, 1);
     assert.match(script, /function updatePvSidePanel\(prop\)/);
     assert.match(script, /function updateConsumptionSidePanel\(prop\)/);
+});
+
+test('the old scenario sliders and transformer profiles are gone', () => {
+    const folder = path.join(__dirname, '..', 'policy-tool-frontend');
+    const page = ['index.html', 'script.js', 'style.css', 'electrification-panel.js']
+        .map((name) => fs.readFileSync(path.join(folder, name), 'utf8')).join('\n');
+    assert.doesNotMatch(page, /input-gas|input-pv|run-sim-btn|simulat|policy-api|transformer-?profile/i);
+});
+
+test('every local file is linked with the hash of its content, so a browser never mixes versions', () => {
+    const folder = path.join(__dirname, '..', 'policy-tool-frontend');
+    const html = fs.readFileSync(path.join(folder, 'index.html'), 'utf8');
+    const links = [...html.matchAll(/(?:src|href)="([\w-]+\.(?:js|css))(?:\?v=(\w+))?"/g)];
+    assert.equal(links.length, 6);
+    links.forEach(([, name, version]) => {
+        const hash = crypto.createHash('sha256')
+            .update(fs.readFileSync(path.join(folder, name))).digest('hex').slice(0, 8);
+        assert.equal(version, hash, `index.html must link ${name}?v=${hash}`);
+    });
 });
 
 test('loads grid lines, transformers, and both PC6 reach maps as independent GeoServer layers', async () => {
@@ -473,8 +484,6 @@ test('grid details leave the persistent congestion controls in place', () => {
     assert.match(script, /function updateGridReachSidePanel\(prop, level\)/);
     assert.match(script, /ranked_shares_json/);
     assert.doesNotMatch(script, /COARSE MODEL-ESTIMATED REACH/);
-    assert.match(script, /function selectScenarioTargetByPc6\(pc6Id\)/);
-    assert.match(script, /updateGridReachSidePanel[\s\S]{0,250}selectScenarioTargetByPc6/);
     assert.match(script, /function applyGridVisibility\(fit = false\)/);
     assert.match(html, /id="r-wind-turbines"/);
     assert.match(html, /id="r-ev-chargers"/);
@@ -486,6 +495,4 @@ test('grid details leave the persistent congestion controls in place', () => {
     assert.match(script, /function updateWindTurbineSidePanel\(prop\)/);
     assert.match(script, /function updateEvSidePanel\(prop\)/);
     assert.match(script, /function updateHeatSidePanel\(layerId, prop\)/);
-    assert.equal((html.match(/id="run-sim-btn"/g) || []).length, 1);
-    assert.doesNotMatch(script, /updateGridLineSidePanel[\s\S]{0,200}selectScenarioTarget/);
 });

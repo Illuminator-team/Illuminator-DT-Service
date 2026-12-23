@@ -6,51 +6,51 @@
     <title>Alkmaar Urban Energy Analytics</title>
     
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=47948509" />
 </head>
 <body>
 
 <div id="search-box" class="floating-ui">
     <div class="search-flex">
-        <input type="text" id="search-input" placeholder="eg 1815AG">
-        <button id="search-btn">SEARCH</button>
+        <input type="text" id="search-input" placeholder="Find a postcode" aria-label="Find a postcode">
+        <button id="search-btn">Search</button>
     </div>
 </div>
 
-<div id="controls" class="floating-ui">
-    <div class="control-label">Map Layer</div>
+<details id="controls" class="floating-ui" open>
+    <summary>Map layers</summary>
     <div class="radio-group">
         <div class="radio-item">
             <input type="radio" name="layer" value="gas" id="r-gas" checked> 
-            <label for="r-gas">GAS CONSUMPTION (m³)</label>
+            <label for="r-gas">Gas use (m³)</label>
         </div>
         <div class="radio-item">
             <input type="radio" name="layer" value="elec" id="r-elec"> 
-            <label for="r-elec">ELEC CONSUMPTION (kWh)</label>
+            <label for="r-elec">Electricity use (kWh)</label>
         </div>
         <div class="radio-item">
             <input type="radio" name="layer" value="consumption_areas" id="r-consumption-areas">
-            <label for="r-consumption-areas">CONSUMPTION MAP (BUURT/WIJK)</label>
+            <label for="r-consumption-areas">Consumption per buurt/wijk</label>
         </div>
         <div class="radio-item">
             <input type="radio" name="layer" value="pv_capacity" id="r-pv-capacity">
-            <label for="r-pv-capacity">PV CAPACITY (kWp)</label>
+            <label for="r-pv-capacity">Solar capacity (kWp)</label>
         </div>
         <div class="radio-item">
             <input type="radio" name="layer" value="ev_chargers" id="r-ev-chargers">
-            <label for="r-ev-chargers">PUBLIC EV CHARGERS</label>
+            <label for="r-ev-chargers">Public EV chargers</label>
         </div>
         <div class="radio-item">
             <input type="radio" name="layer" value="grid_network" id="r-grid-network">
-            <label for="r-grid-network">ELECTRICITY GRID</label>
+            <label for="r-grid-network">Electricity grid</label>
         </div>
         <div class="radio-item">
             <input type="radio" name="layer" value="public_wind_turbines" id="r-wind-turbines">
-            <label for="r-wind-turbines">WIND TURBINES</label>
+            <label for="r-wind-turbines">Wind turbines</label>
         </div>
         <div class="radio-item">
             <input type="radio" name="layer" value="heat_network" id="r-heat-network">
-            <label for="r-heat-network">HEAT NETWORK EVIDENCE</label>
+            <label for="r-heat-network">Heat network evidence</label>
         </div>
     </div>
     <fieldset id="grid-visibility" class="grid-visibility" hidden>
@@ -157,163 +157,98 @@
             <span id="layer-quality-label">Datacompleetheid 2/3</span>
         </div>
     </div>
-</div>
-
-
+</details>
 
 <div id="map"></div>
 
-<div id="side-panel">
-    <section id="feature-panel" aria-labelledby="feature-panel-title">
-        <div id="feature-panel-title" class="panel-section-heading">Selected layer data</div>
+<aside id="side-panel" aria-label="Scenario and map details">
+    <div class="side-tabs" role="tablist">
+        <button type="button" role="tab" id="tab-scenario" data-side-panel="scenario" aria-controls="scenario-panel" aria-selected="true">Scenario</button>
+        <button type="button" role="tab" id="tab-details" data-side-panel="details" aria-controls="feature-panel" aria-selected="false">Map details</button>
+    </div>
+
+    <section id="scenario-panel" role="tabpanel" aria-labelledby="tab-scenario">
+        <header class="tool-header">
+            <h1>Heating electrification</h1>
+            <p>What happens to the grid when homes switch from gas to heat pumps?</p>
+        </header>
+
+        <div class="card">
+            <div class="card-title">
+                <h2>Postcodes</h2>
+                <span id="electrification-count" class="count">0</span>
+                <button type="button" id="electrification-clear" class="link-btn" hidden>Clear</button>
+            </div>
+            <p id="electrification-empty" class="hint">Click postcodes on the map, or type them below.</p>
+            <p class="hint hint-layer">Choose the gas or electricity layer to pick postcodes on the map.</p>
+            <div id="electrification-chips" class="chips"></div>
+            <form id="electrification-form" class="add-form">
+                <input type="text" id="electrification-input" placeholder="1811AB, 1811AC" aria-label="Postcodes to add" autocomplete="off">
+                <button type="submit" class="secondary-btn">Add</button>
+            </form>
+            <p id="electrification-input-error" class="tool-status" data-state="error" aria-live="polite"></p>
+        </div>
+
+        <div class="card">
+            <div class="slider-header">
+                <label for="electrification-fraction">Gas heating replaced by heat pumps</label>
+                <output id="electrification-fraction-value" for="electrification-fraction">50%</output>
+            </div>
+            <input type="range" class="side-slider" id="electrification-fraction" min="0" max="100" value="50">
+            <div class="slider-header">
+                <label for="electrification-cop" title="Heat delivered per unit of electricity, averaged over the season">Heat pump efficiency (COP)</label>
+                <output id="electrification-cop-value" for="electrification-cop">3,0</output>
+            </div>
+            <input type="range" class="side-slider" id="electrification-cop" min="1" max="6" step="0.1" value="3">
+        </div>
+
+        <div class="segmented" role="group" aria-label="View">
+            <button type="button" data-electrification-view="full" aria-pressed="true"><b>A</b> Load curve</button>
+            <button type="button" data-electrification-view="metrics" aria-pressed="false"><b>B</b> Congestion</button>
+            <button type="button" data-electrification-view="added_load" aria-pressed="false"><b>C</b> Added load</button>
+        </div>
+
+        <div class="status-row">
+            <div id="electrification-status" class="tool-status" aria-live="polite"></div>
+            <button type="button" id="electrification-retry" class="link-btn" hidden>Try again</button>
+        </div>
+
+        <div id="electrification-output" hidden>
+            <div id="electrification-summary"></div>
+            <div class="card">
+                <div class="chart-bar">
+                    <select id="electrification-chart-select" aria-label="Chart"></select>
+                    <button type="button" id="electrification-enlarge" class="secondary-btn" aria-label="Enlarge chart" title="Enlarge chart">⤢</button>
+                </div>
+                <div>
+                    <div id="electrification-chart" class="tool-chart"><canvas id="electrification-canvas" role="img" aria-label="Chart of the scenario; the figures are in the tables"></canvas></div>
+                </div>
+            </div>
+            <div id="electrification-stations"></div>
+            <p id="electrification-sources" class="electrification-note"></p>
+        </div>
+    </section>
+
+    <section id="feature-panel" role="tabpanel" aria-labelledby="tab-details" hidden>
         <div id="panel-content">
-            <div class="placeholder-text">
-                Select a map feature to inspect its data.
-            </div>
+            <div class="placeholder-text">Click something on the map to see its data.</div>
         </div>
     </section>
+</aside>
 
-    <section id="scenario-panel" class="sidebar-controls" aria-labelledby="scenario-panel-title">
-        <div id="scenario-panel-title" class="panel-section-heading">Grid congestion scenario</div>
-        <div id="scenario-target" class="scenario-target" data-state="empty">
-            <span>Scenario target</span>
-            <strong id="scenario-target-value">No PC6 selected</strong>
-        </div>
-
-        <div class="slider-unit">
-            <div class="slider-header">
-                <label class="slider-label" for="input-gas">Gas demand</label>
-                <span class="slider-pct" id="pct-gas">100%</span>
-            </div>
-            <input type="range" class="side-slider" id="input-gas" min="0" max="100" value="100">
-        </div>
-
-        <div class="slider-unit">
-            <div class="slider-header">
-                <label class="slider-label" for="input-pv">PV adoption</label>
-                <span class="slider-pct" id="pct-pv">100%</span>
-            </div>
-            <input type="range" class="side-slider" id="input-pv" min="100" max="500" value="100">
-        </div>
-
-        <button id="run-sim-btn" class="primary-btn" disabled>RUN SCENARIO</button>
-
-        <div id="simulation-output" class="simulation-output" hidden>
-            <div class="control-label">Simulation result</div>
-            <div id="graph-container" class="scenario-graph">
-                <span>Graph will render here...</span>
-            </div>
-            <a id="download-link" href="#" class="download-link">Download processed_data.csv</a>
-        </div>
-
-        <div class="transformer-profile-tool">
-            <div class="control-label">Transformer profiles</div>
-            <div id="transformer-profile-source" class="scenario-target" data-state="empty">
-                <span>Profile source</span>
-                <strong id="transformer-profile-source-value">No supported area selected</strong>
-            </div>
-            <div class="profile-baseline-period">
-                <span>Profile year</span>
-                <strong>2023 baseline</strong>
-            </div>
-            <button id="load-transformer-profiles-btn" class="secondary-btn" disabled>
-                CALCULATE PROFILES
-            </button>
-            <div id="transformer-profile-status" class="profile-status" aria-live="polite"></div>
-
-            <div id="transformer-profile-output" class="transformer-profile-output" hidden>
-                <div class="profile-stage-control" role="group" aria-label="Transformer level">
-                    <button type="button" data-profile-stage="lv_mv" aria-pressed="true">LV/MV</button>
-                    <button type="button" data-profile-stage="mv_hv" aria-pressed="false">MV/HV</button>
-                </div>
-                <label class="profile-transformer-control" for="transformer-profile-select">
-                    <span>Transformer</span>
-                    <select id="transformer-profile-select"></select>
-                </label>
-                <div id="transformer-profile-summary" class="profile-summary"></div>
-                <div class="scenario-graph transformer-profile-graph">
-                    <canvas id="transformer-profile-canvas"></canvas>
-                </div>
-            </div>
-        </div>
-
-        <div class="transformer-profile-tool electrification-tool">
-            <div class="control-label">Heating electrification</div>
-            <fieldset id="electrification-controls" class="electrification-controls">
-                <label class="visibility-item" for="electrification-pick">
-                    <input type="checkbox" id="electrification-pick">
-                    <span>Select postcodes by clicking the map (gas or electricity layer)</span>
-                </label>
-                <label class="slider-label" for="electrification-input">Or type or paste postcodes</label>
-                <textarea id="electrification-input" rows="2" placeholder="1811AB, 1811AC"></textarea>
-                <div class="electrification-buttons">
-                    <button type="button" id="electrification-add" class="secondary-btn">ADD</button>
-                    <button type="button" id="electrification-clear" class="secondary-btn" disabled>CLEAR</button>
-                </div>
-                <div id="electrification-target" class="scenario-target" data-state="empty">
-                    <span>Selected</span>
-                    <strong id="electrification-count">0 postcodes</strong>
-                </div>
-                <p id="electrification-list" class="electrification-note"></p>
-                <div class="slider-unit">
-                    <div class="slider-header">
-                        <label class="slider-label" for="electrification-fraction">Gas heating replaced by heat pumps</label>
-                        <span class="slider-pct" id="electrification-fraction-value">50%</span>
-                    </div>
-                    <input type="range" class="side-slider" id="electrification-fraction" min="0" max="100" value="50">
-                </div>
-                <div class="slider-unit slider-header">
-                    <label class="slider-label" for="electrification-cop">Heat pump COP</label>
-                    <input type="number" id="electrification-cop" min="1" max="6" step="0.1" value="3">
-                </div>
-                <div class="profile-stage-control electrification-views" role="group" aria-label="View">
-                    <button type="button" data-electrification-view="full" aria-pressed="false">A: LOAD CURVE</button>
-                    <button type="button" data-electrification-view="metrics" aria-pressed="false">B: METRICS</button>
-                    <button type="button" data-electrification-view="added_load" aria-pressed="true">C: ADDED LOAD</button>
-                </div>
-            </fieldset>
-            <button type="button" id="electrification-run" class="secondary-btn" disabled>CALCULATE</button>
-            <div id="electrification-status" class="profile-status" aria-live="polite"></div>
-            <div id="electrification-output" hidden>
-                <div id="electrification-results"></div>
-                <label class="profile-transformer-control" for="electrification-chart-select">
-                    <span>Chart</span>
-                    <select id="electrification-chart-select"></select>
-                </label>
-                <div class="scenario-graph transformer-profile-graph">
-                    <canvas id="electrification-canvas"></canvas>
-                </div>
-            </div>
-        </div>
-    </section>
-</div>
+<dialog id="electrification-dialog" aria-labelledby="electrification-dialog-title">
+    <header><h2 id="electrification-dialog-title"></h2>
+        <button type="button" id="electrification-dialog-close" class="secondary-btn">Close</button></header>
+    <div id="electrification-dialog-body"></div>
+</dialog>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="map-data.js"></script>
-    <script src="heat-visualization.js"></script>
-    <script src="transformer-profiles.js"></script>
-    <script src="electrification-scenario.js"></script>
-    <script src="electrification-panel.js"></script>
-    <script src="script.js"></script>
+    <script src="map-data.js?v=dd1b5d0d"></script>
+    <script src="heat-visualization.js?v=45ca9565"></script>
+    <script src="electrification-scenario.js?v=a9c96205"></script>
+    <script src="electrification-panel.js?v=2b215c73"></script>
+    <script src="script.js?v=c903aaef"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
-
-<div id="chart-modal" style="display:none; position:fixed; z-index:10000; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.9); backdrop-filter: blur(4px);">
-    <div style="background:white; margin:2% auto; padding:30px; width:92%; height:85vh; border-radius:12px; position:relative; box-shadow: 0 20px 40px rgba(0,0,0,0.4);">
-        
-        <span id="close-modal-btn" style="position:absolute; right:20px; top:10px; cursor:pointer; font-size:32px; font-weight:bold; color:#333;">&times;</span>
-        
-        <div id="modal-graph-container" style="width:100%; height:100%;"></div>
-    </div>
-</div>
-</div>
 </body>
-
-<svg style="height: 0; width: 0; position: absolute;">
-  <defs>
-    <pattern id="stripes" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-      <rect width="4" height="8" fill="rgba(255,255,255,0.8)"></rect>
-    </pattern>
-  </defs>
-</svg>
 </html>
