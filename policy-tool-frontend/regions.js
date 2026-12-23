@@ -20,7 +20,8 @@
                 'OS OTERLEEK 10-4i': 754, 'OS WARMENHUIZEN 10-1i': 971, 'OS KROMMENIE 50-1i': 931,
                 'OS PURMEREND SCHAEPMANSTRAAT 50-1i': 1240
             }),
-            heating: 'data/alkmaar_heating.geojson', profiles: 'data/profiles/alkmaar/'
+            heating: 'data/alkmaar_heating.geojson', profiles: 'data/profiles/alkmaar/',
+            largeUsers: 'data/alkmaar_large_users.json'
         }),
         delft: Object.freeze({
             id: 'delft',

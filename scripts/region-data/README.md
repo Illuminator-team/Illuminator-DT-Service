@@ -71,3 +71,21 @@ python make_profiles.py electricity.parquet gas.parquet Alkmaar alkmaar_heating.
   labels the times as UTC, but they jump at the clock changes: they are Dutch local time.
 - Empty values are not published. Four neighbourhoods in Delft together have 280 hours with gas below zero;
   they are kept.
+
+## Large use and large generation
+
+`make_large_users.py` makes `data/alkmaar_large_users.json`: per neighbourhood the electricity of all connections
+(the energy profiles) minus that of the small connections, and the supply areas of its postcodes.
+
+```sh
+python make_large_users.py profiles/alkmaar/index.json verbruiksdata-kv-2026.csv terugleverdata-kv-2026.csv \
+  Pc6hnrGwb_2025.zip congestie_pc6.csv alkmaar_large_sites.json alkmaar_large_users.json
+```
+
+- The two Liander files are the open data of small connections, standard annual use on 1 January 2026. The zip is
+  the CBS key of postcodes and house numbers of 2025. `congestie_pc6.csv` is the capacity map,
+  downloaded on 23 December 2026. The grid layer and the scenario still use the edition of 20 September.
+- Check: in neighbourhoods with only homes almost nothing is left, for use and for feed-in.
+- A rest below 15% of the small connections or below 100 MWh is written as 0 and shown as "little or none".
+- `alkmaar_large_sites.json` is collected by hand from public sources, with a source per place. It is not complete.
+  The transformer rooms come from the station function in the open grid data of Liander.

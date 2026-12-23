@@ -40,6 +40,9 @@ let heatingMethodFailed = false;
 let energyProfilesLayer = null;
 let energyProfilesLoading = false;
 let energyProfilesFailed = false;
+let largeUsersLayer = null;
+let largeUsersLoading = false;
+let largeUsersFailed = false;
 let pc6LayerSource = 'loading';
 let pvLayerSource = 'loading';
 const gridLayerSources = {
@@ -446,7 +449,8 @@ function renderLayerStatus(source, fallbackReason = null) {
         : source === 'partial'
             ? 'Some sublayers unavailable'
             : source === 'published_file'
-                ? (currentMetric === 'heating_method' ? 'Provisional figures, 2025' : 'Published figures')
+                ? ({ heating_method: 'Provisional figures, 2025', large_users: 'Calculated from published figures' }[currentMetric]
+                    ?? 'Published figures')
             : source === 'static_geojson'
                 ? 'Static fallback active'
                 : source === 'failed'
@@ -524,6 +528,7 @@ function refreshLayerStatus() {
         public_wind_turbines: windTurbinesLayerSource,
         heating_method: heatingMethodLayer ? 'published_file' : heatingMethodFailed ? 'failed' : 'loading',
         energy_profiles: energyProfilesLayer ? 'published_file' : energyProfilesFailed ? 'failed' : 'loading',
+        large_users: largeUsersLayer ? 'published_file' : largeUsersFailed ? 'failed' : 'loading',
         heat_network: getHeatNetworkSource(),
         ...heatLayerSources
     };
@@ -545,7 +550,7 @@ function updateLayerQualitySummary() {
             : isConsumption ? 'Data completeness 1-2/3'
             : isPvCapacity ? 'Data completeness 1-2/3' : 'Data completeness 2/3';
     // Nobody assessed the published neighbourhood files.
-    const isAssessed = !['heating_method', 'energy_profiles'].includes(currentMetric);
+    const isAssessed = !['heating_method', 'energy_profiles', 'large_users'].includes(currentMetric);
     if (!isAssessed) label.textContent = 'Data completeness not assessed';
     meter.style.display = isAssessed ? '' : 'none';
     meter.title = (isPvCapacity || isGrid || isWind || isHeat || isEv || isConsumption)
@@ -688,7 +693,8 @@ function setActiveMapLayer(fitActive = false) {
         consumption_areas: consumptionAreasLayer,
         public_wind_turbines: windTurbinesLayer,
         heating_method: heatingMethodLayer,
-        energy_profiles: energyProfilesLayer
+        energy_profiles: energyProfilesLayer,
+        large_users: largeUsersLayer
     };
     const activeLayerName = ['gas', 'elec'].includes(currentMetric) ? 'pc6' : currentMetric;
     Object.entries(independentLayers).forEach(([layerName, layer]) => {
@@ -710,6 +716,7 @@ function setActiveMapLayer(fitActive = false) {
     document.body.dataset.postcodeLayer = String(activeLayerName === 'pc6');
     updateGridVisibilityPanel();
     updateHeatVisibilityPanel();
+    document.getElementById('large-visibility').hidden = currentMetric !== 'large_users';
     refreshLayerStatus();
     updateLayerQualitySummary();
     updateLegend();
@@ -812,6 +819,26 @@ async function ensureEnergyProfilesLayer() {
         energyProfilesLoading = false;
     }
     if (currentMetric === 'energy_profiles') setActiveMapLayer();
+}
+
+async function ensureLargeUsersLayer() {
+    if (largeUsersLayer || largeUsersLoading) return;
+    largeUsersLoading = true;
+    largeUsersFailed = false;
+    try {
+        const [borders, data] = await Promise.all([region.heating, region.largeUsers].map(async (path) => {
+            const response = await fetch(path);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.json();
+        }));
+        largeUsersLayer = createLargeUsersLayer(borders, data);
+    } catch (e) {
+        console.error('Large users load failed:', e);
+        largeUsersFailed = true;
+    } finally {
+        largeUsersLoading = false;
+    }
+    if (currentMetric === 'large_users') setActiveMapLayer();
 }
 
 function createHeatMapLayer(layerId, featureCollection) {
@@ -1165,6 +1192,10 @@ function updateLegend() {
                     const from = i ? all[i - 1][0] : 0;
                     return `<i style="background:${color}"></i> ${limit === Infinity ? `${number(from)} or more` : `${number(from)} to ${number(limit)}`}<br>`;
                 }).join('') + `<i style="background:${EnergyProfiles.NO_DATA_COLOR}"></i> Not available<br>`;
+            return div;
+        }
+        if (currentMetric === 'large_users') {
+            div.innerHTML = largeUsersLegend();
             return div;
         }
         if (currentMetric === 'grid_network') {
@@ -1814,6 +1845,15 @@ document.querySelectorAll('input[name="layer"]').forEach(radio => {
         if (currentMetric === 'grid_network') showGridCapacityWhenLoaded();
         if (currentMetric === 'heating_method') ensureHeatingMethodLayer();
         if (currentMetric === 'energy_profiles') ensureEnergyProfilesLayer();
+        if (currentMetric === 'large_users') ensureLargeUsersLayer();
+    });
+});
+
+document.querySelectorAll('input[name="large-view"]').forEach((radio) => {
+    radio.addEventListener('change', () => {
+        largeView = radio.value;
+        largeUsersLayer?.refresh();
+        updateLegend();
     });
 });
 
