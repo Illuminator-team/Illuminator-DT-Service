@@ -321,6 +321,7 @@ function electrificationAreaMarkup(area, chosenWinter = null) {
     const year = area.winters?.find((winter) => winter.winter_id === chosenWinter)?.weather_year;
     const missing = area.station_status === 'no_station_series'
         ? '<p class="electrification-note">Heat results only: there is no modelled station load for this supply area.</p>' : '';
+    const stationNote = electrificationRegion.stationNotes?.[area.supply_area_id];
     return `
         <section class="station">
             <header><h4>${escapeHtml(area.supply_area_id)}</h4>${electrificationBadge(area, chosenWinter)}</header>
@@ -328,6 +329,8 @@ function electrificationAreaMarkup(area, chosenWinter = null) {
                 ${electrificationNumber(area.postcodes_in_area)} postcodes in ${escapeHtml(electrificationRegion.title || 'this region')}.
                 ${total > area.postcodes_in_area ? `The whole supply area has ${electrificationNumber(total)} postcodes. New heat
                 pumps in the other municipalities are not included.` : ''} ${limit}.</p>
+            ${stationNote ? `<p class="electrification-warning">${escapeHtml(stationNote.always)}
+                ${area.series || area.congestion ? escapeHtml(stationNote.load) : ''}</p>` : ''}
             <div data-waiting-list="${escapeHtml(area.supply_area_id)}"></div>
             <div class="station-added">
                 <div><span>Added peak</span><strong>${electrificationNumber(area.added_peak_kw)} kW</strong>${share}</div>

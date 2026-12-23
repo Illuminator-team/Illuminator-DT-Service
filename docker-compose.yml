@@ -232,6 +232,8 @@ services:
   #   docker compose --profile maintenance run --rm grid-capacity-refresh
   #   docker compose up -d grid-api && docker compose restart layer-publisher
   # An EDSN outage fails only this run; the stored version keeps serving.
+  # Since December 2026 the map has a new address (liander-grid-model#48), which this image does not know yet:
+  # the refresh needs an image from 4f7a38d or later, and congestion-backend must accept that commit first.
   grid-capacity-refresh:
     <<: *grid-image
     profiles: ["maintenance"]

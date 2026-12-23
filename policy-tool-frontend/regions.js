@@ -22,6 +22,18 @@
                 'OS OTERLEEK 10-4i': 754, 'OS WARMENHUIZEN 10-1i': 971, 'OS KROMMENIE 50-1i': 931,
                 'OS PURMEREND SCHAEPMANSTRAAT 50-1i': 1240
             }),
+            // The scenario waits for new station loads before it can use the newest capacity map; the grid layer does not.
+            mapNote: 'The electrification scenario still uses the edition of 20 September 2026: 57 postcodes have another station'
+                + ' there and 12 are missing. The largest group, 23 postcodes, belongs to OS HEILOO 10-1i here and to the stations'
+                + ' of Oudorp in the scenario.',
+            stationNotes: Object.freeze({
+                'OS OUDORP 10-1i': Object.freeze({
+                    always: 'On the newest capacity map (December 2026) most of the Boekelermeer belongs to OS HEILOO 10-1i.'
+                        + ' This scenario still counts it here.',
+                    load: 'The modelled load of this station still includes it, so the load and the hours above capacity can be'
+                        + ' too high. Do not rely on them.'
+                })
+            }),
             heating: 'data/alkmaar_heating.geojson', profiles: 'data/profiles/alkmaar/',
             largeUsers: 'data/alkmaar_large_users.json'
         }),
