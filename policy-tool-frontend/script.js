@@ -165,7 +165,10 @@ function formatDate(value) {
 }
 
 // In the villages of Graft-De Rijp the model only knows the homes; the companies are one figure for the district.
-const isHomesOnly = (prop) => prop.spatial_unit_type === 'buurt' && prop.business_electricity_kwh == null;
+// A 0 means that the model had nothing to place there, not that nothing is used.
+const isHomesOnly = (prop) => prop.spatial_unit_type === 'buurt' && !prop.business_electricity_kwh;
+const isCompaniesOnly = (prop) => prop.spatial_unit_type === 'buurt' && !prop.residential_electricity_kwh;
+const isPartial = (prop) => isHomesOnly(prop) || isCompaniesOnly(prop);
 // CBS does not publish the solar panels of homes in every neighbourhood.
 const isPvWithoutHomes = (prop) => prop.residential_input_status === 'suppressed';
 
@@ -305,10 +308,10 @@ function consumptionAreaStyle(feature) {
         feature.properties.annual_electricity_kwh;
     return {
         fillColor: getConsumptionColor(Number(annualConsumption || 0)),
-        weight: isWijk ? 2.5 : isHomesOnly(feature.properties) ? 2 : 0.9,
+        weight: isWijk ? 2.5 : isPartial(feature.properties) ? 2 : 0.9,
         opacity: 0.85,
-        color: isWijk ? '#3f2b63' : isHomesOnly(feature.properties) ? '#d9480f' : '#ffffff',
-        dashArray: isWijk ? '6 4' : isHomesOnly(feature.properties) ? '3 4' : null,
+        color: isWijk ? '#3f2b63' : isPartial(feature.properties) ? '#d9480f' : '#ffffff',
+        dashArray: isWijk ? '6 4' : isPartial(feature.properties) ? '3 4' : null,
         // Only the border of the district: a fill would change the colours of its villages.
         fillOpacity: isWijk ? 0 : 0.68
     };
@@ -537,17 +540,17 @@ function updateLayerQualitySummary() {
     const isWind = currentMetric === 'public_wind_turbines';
     const isHeat = currentMetric === 'heat_network';
     label.textContent = (isGrid || isWind || isHeat)
-        ? 'Datacompleetheid per component'
-        : isEv ? 'Datacompleetheid 0-2/3'
-            : isConsumption ? 'Datacompleetheid 1-2/3'
-            : isPvCapacity ? 'Datacompleetheid 1-2/3' : 'Datacompleetheid 2/3';
+        ? 'Data completeness per item'
+        : isEv ? 'Data completeness 0-2/3'
+            : isConsumption ? 'Data completeness 1-2/3'
+            : isPvCapacity ? 'Data completeness 1-2/3' : 'Data completeness 2/3';
     // Nobody assessed the published neighbourhood files.
     const isAssessed = !['heating_method', 'energy_profiles'].includes(currentMetric);
-    if (!isAssessed) label.textContent = 'Datacompleetheid niet beoordeeld';
+    if (!isAssessed) label.textContent = 'Data completeness not assessed';
     meter.style.display = isAssessed ? '' : 'none';
     meter.title = (isPvCapacity || isGrid || isWind || isHeat || isEv || isConsumption)
-        ? 'Feature-level confidence varies across this layer'
-        : 'Layer-level confidence';
+        ? 'The completeness differs within this layer'
+        : 'One score for the whole layer';
 }
 
 function gridControlChecked(id) {
@@ -669,9 +672,10 @@ function updateHeatEvidenceSummary() {
         const number = (value) => value.toLocaleString('nl-NL');
         const { total, supports, conflicts, unclear } = HeatVisualization.allocationSummary(pc6.features);
         document.getElementById('heat-summary-pc6').textContent =
-            `Estimate per postcode: ${number(total[1])} homes in ${number(total[0])} postcodes.`;
+            `Estimate per postcode: ${number(total[1])} homes in ${number(total[0])} postcodes. ` +
+            'The other connected homes are not assigned to a postcode.';
         document.getElementById('heat-summary-crosscheck').textContent =
-            `In ${number(conflicts[0])} of them (${number(conflicts[1])} homes) the estimate is doubtful, because homes ` +
+            `In ${number(conflicts[0])} of these postcodes (${number(conflicts[1])} homes) the estimate is doubtful, because homes ` +
             `there still have active gas connections. It fits in ${number(supports[0])} and is not clear in ${number(unclear[0])}.`;
     }
 }
@@ -1252,7 +1256,7 @@ function updateLegend() {
                 const label = `${million(grade)}${upper ? `–${million(upper)}` : '+'}`;
                 div.innerHTML += `<i style="background:${getConsumptionColor(grade + 1)}"></i> ${label}<br>`;
             });
-            div.innerHTML += '<i style="outline:2px dashed #d9480f;outline-offset:-2px"></i> Homes only, companies not known<br>';
+            div.innerHTML += '<i style="outline:2px dashed #d9480f;outline-offset:-2px"></i> Incomplete: only homes or only companies<br>';
             div.innerHTML += '<i style="outline:2px dashed #3f2b63;outline-offset:-2px"></i> District of Graft-De Rijp<br>';
             return div;
         }
@@ -1286,8 +1290,6 @@ function updateSidePanel(prop) {
     const formatNum = (value) => Math.round(value || 0).toLocaleString('nl-NL');
     const formatPublished = (value, unit) => (value === null || value === undefined
         ? 'Not available' : `${formatNum(value)} ${unit}`);
-    const completeness = Number(prop.datacompleetheid ?? 2);
-    const completenessLabel = prop.datacompleetheid_label || 'redelijke betrouwbaarheid';
     const sourceLabel = pc6LayerSource === 'geoserver_wfs'
         ? 'GeoServer WFS' : 'Static GeoJSON fallback';
 
@@ -1307,10 +1309,7 @@ function updateSidePanel(prop) {
             <div class="data-value">${formatPublished(prop.p6_kwh_productie_2023, 'kWh')}</div>
         </div>
 
-        <div class="feature-quality" data-level="${completeness}">
-            <span class="quality-score">${completeness}/3</span>
-            <span><strong>Datacompleetheid</strong><br>${escapeHtml(completenessLabel)}</span>
-        </div>
+        ${qualityMarkup(prop, 2)}
 
         <div class="pv-provenance">
             <strong>METHODOLOGY</strong><br>
@@ -1321,7 +1320,8 @@ function updateSidePanel(prop) {
             power that is used directly is in neither electricity figure, so homes with solar panels use more electricity
             than is shown here.<br>
             Gas is the standard yearly use: the use in a year with average weather. It also counts small businesses. It can
-            therefore differ from the gas figure of CBS, which is for homes in one real year.<br>
+            therefore differ from the gas figure of CBS, which is for homes in one real year.
+            ${region.gasNote || ''}<br>
             ${region.feedInNote ? `${region.feedInNote}<br>` : ''}
             Source: ${sourceLabel}.
         </div>
@@ -1342,9 +1342,6 @@ function updatePvSidePanel(prop) {
     const formatNum = (value) => Number(value || 0).toLocaleString('nl-NL', {
         maximumFractionDigits: 1
     });
-    const completeness = Number(prop.datacompleetheid ?? 0);
-    const label = escapeHtml(prop.datacompleetheid_label || 'not assessed');
-    const reason = escapeHtml(prop.completeness_reason || 'No quality explanation available.');
 
     openFeaturePanel().innerHTML = `
         <div class="pc6-header">${escapeHtml(prop.buurt_name)}</div>
@@ -1368,10 +1365,7 @@ function updatePvSidePanel(prop) {
             </div>
         </div>
 
-        <div class="feature-quality" data-level="${completeness}" title="${reason}">
-            <span class="quality-score">${completeness}/3</span>
-            <span><strong>Datacompleetheid</strong><br>${label}</span>
-        </div>
+        ${qualityMarkup(prop)}
 
         <div class="pv-provenance">
             <strong>MODEL-ESTIMATED PV CAPACITY</strong><br>
@@ -1384,17 +1378,19 @@ function updatePvSidePanel(prop) {
     `;
 }
 
-function qualityMarkup(prop) {
-    const completeness = Number(prop.datacompleetheid ?? 0);
-    const label = escapeHtml(prop.datacompleetheid_label || 'not assessed');
-    const summary = escapeHtml(
-        prop.datacompleetheid_summary || prop.completeness_reason ||
-            prop.quality_evidence?.summary || 'No quality explanation available.'
-    );
+const QUALITY_LABELS = Object.freeze({
+    0: 'not known, or based on assumptions only', 1: 'limited, many assumptions', 2: 'fairly complete, some assumptions',
+    3: 'complete'
+});
+
+// The models describe this score in their own words and languages; the page uses one set.
+function qualityMarkup(prop, fallback = 0, exception = '') {
+    const score = Number(prop.datacompleetheid ?? fallback);
     return `
-        <div class="feature-quality" data-level="${completeness}" title="${summary}">
-            <span class="quality-score">${completeness}/3</span>
-            <span><strong>Datacompleetheid</strong><br>${label}</span>
+        <div class="feature-quality" data-level="${score}">
+            <span class="quality-score">${score}/3</span>
+            <span><strong>Data completeness</strong><br>${QUALITY_LABELS[score] || 'not assessed'}${exception}.
+                This says how complete the data is, not how accurate the figures are.</span>
         </div>
     `;
 }
@@ -1454,26 +1450,27 @@ function updateConsumptionSidePanel(prop) {
             <div class="data-column">
                 <div class="column-header">Annual electricity</div>
                 <div class="data-group">
-                    <div class="data-label">${isHomesOnly(prop) ? 'Homes only, companies not known' : 'Homes and companies'}</div>
+                    <div class="data-label">${isHomesOnly(prop) ? 'Homes only, companies not known'
+                        : isCompaniesOnly(prop) ? 'Companies only, homes not known' : 'Homes and companies'}</div>
                     <div class="data-value">${formatEnergy(
                         prop.annual_electricity_consumption_kwh ?? prop.annual_electricity_kwh
                     )}</div>
                 </div>
                 <div class="data-group">
                     <div class="data-label">Homes</div>
-                    <div class="data-value">${formatEnergy(prop.residential_electricity_kwh)}</div>
+                    <div class="data-value">${formatEnergy(prop.residential_electricity_kwh || null)}</div>
                 </div>
                 <div class="data-group">
                     <div class="data-label">Companies</div>
-                    <div class="data-value">${formatEnergy(prop.business_electricity_kwh)}</div>
+                    <div class="data-value">${formatEnergy(prop.business_electricity_kwh || null)}</div>
                 </div>
                 <div class="data-group">
                     <div class="data-label">Of which services and shops</div>
-                    <div class="data-value">${formatEnergy(prop.services_commerce_electricity_kwh)}</div>
+                    <div class="data-value">${formatEnergy(isHomesOnly(prop) ? null : prop.services_commerce_electricity_kwh)}</div>
                 </div>
                 <div class="data-group">
                     <div class="data-label">Of which industry and unknown</div>
-                    <div class="data-value">${formatEnergy(prop.unknown_industrial_business_electricity_kwh)}</div>
+                    <div class="data-value">${formatEnergy(isHomesOnly(prop) ? null : prop.unknown_industrial_business_electricity_kwh)}</div>
                 </div>
             </div>
         </div>
@@ -1713,7 +1710,8 @@ function updateGridCapacitySidePanel(prop) {
             ${capacityDirectionMarkup(prop, 'injection', 'Feed-in')}
         </div>` : `
         <div class="compact-value">The capacity map has no supply area for this postcode.</div>`}
-        ${qualityMarkup(prop)}
+        ${qualityMarkup(prop, 0, available && prop.existing_transport_capacity_withdrawal_mw == null
+        ? ', except the capacity of the station' : '')}
         <div class="pv-provenance">
             <strong>CAPACITY MAP OF THE GRID OPERATORS</strong><br>
             Grid operator: ${escapeHtml(prop.rnb || 'unknown')}<br>

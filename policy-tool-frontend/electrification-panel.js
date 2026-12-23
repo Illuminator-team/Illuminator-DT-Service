@@ -169,7 +169,8 @@ function electrificationHeatMarkup(result) {
         </details>
         <p class="electrification-note">${electrificationNumber(result.postcodes_with_gas_data)} of
             ${electrificationNumber(result.postcodes_selected)} postcodes in the totals.
-            ${leftOut}</p>`;
+            ${leftOut}
+            ${electrificationRegion.gasNote ? `Gas use is for a year with average weather. ${escapeHtml(electrificationRegion.gasNote)}` : ''}</p>`;
 }
 
 function electrificationBadge(area) {
