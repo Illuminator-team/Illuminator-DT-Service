@@ -60,7 +60,8 @@ const HEAT_LAYER_UI = {
         geometry: 'area',
         fields: [
             ['area_name', 'Area', ''],
-            ['reported_connected_share_pct', 'Reported connected share', '%'],
+            ['reported_connected_share_pct', 'Homes with district heating, CBS', '%'],
+            ['reference_year', 'Year of the CBS share (provisional)', ''],
             ['connected_dwellings_estimate', 'Connected dwellings estimate', ''],
             ['heat_demand_estimate_gj_per_year', 'Estimated heat demand', ' GJ/year']
         ]
@@ -716,6 +717,8 @@ function updateHeatingMethodSidePanel(prop) {
             estimate. Shares are rounded. CBS does not publish neighbourhoods with fewer than 100 homes or less than
             3% district heating. The figures of 2025 are provisional. "Mainly electric" and "District heating" include
             homes that still use some gas, for example with a hybrid heat pump or for cooking.<br>
+            ${region.layers ? '' : `The layer "Heat network evidence" shows the share of 2024. CBS used a better source for
+            2025, so a difference is not only growth and the two years cannot be compared directly.<br>`}
             Source: <a href="https://www.cbs.nl/nl-nl/maatwerk/2026/30/hoofdverwarmingsinstallaties-woningen-2025"
             target="_blank" rel="noopener">CBS, main heating installations of homes, 2025</a>,
             adapted (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>).
@@ -1130,7 +1133,7 @@ function updateLegend() {
             const selected = new Set(selectedHeatViewIds());
             div.innerHTML = '<div class="legend-title">HEAT EVIDENCE</div>';
             if (selected.has('reported_neighbourhood_heat_consumers')) {
-                div.innerHTML += '<i class="heat-gradient"></i> Neighbourhood connected share (0-100%)<br>';
+                div.innerHTML += '<i class="heat-gradient"></i> Homes with district heating, CBS 2024 (0-100%)<br>';
             }
             if (selected.has('allocated_pc6_heat_consumers')) {
                 div.innerHTML += '<i style="background:#084594"></i> Strong allocated PC6 evidence<br>';
@@ -1680,6 +1683,9 @@ function updateHeatSidePanel(layerId, prop) {
         ${qualityMarkup(prop)}
         <div class="pv-provenance">
             <strong>HEAT-NET-MAP EVIDENCE</strong><br>
+            ${layerId === 'reported_neighbourhood_heat_consumers' ? `The layer "Current heating of homes" shows 2025.
+            CBS used a better source for that year, so a difference is not only growth and the two years cannot be
+            compared directly.<br>` : ''}
             Evidence: ${escapeHtml(evidenceStatus)}<br>
             Snapshot: ${escapeHtml(prop.model_snapshot_id || 'Unknown')}<br>
             <a href="/models/heat/metadata" target="_blank" rel="noopener">Model metadata</a>
