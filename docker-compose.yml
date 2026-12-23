@@ -8,7 +8,7 @@ x-grid-crosswalk-image: &grid-crosswalk-image
   image: ghcr.io/jortgroen/liander-grid-crosswalk@sha256:f17e0a27f665a8885aa1f527359c22889ce5d2e3ead14dc4eb5d0e582154774e
 
 x-congestion-image: &congestion-image
-  image: ghcr.io/jortgroen/congestion-backend@sha256:47825ecf2e32be960a9f83e7d1abdb58de861261998397ea31ad2e9c88876985
+  image: ghcr.io/jortgroen/congestion-backend@sha256:e25d1d58a85b27bfa93231f39d929a5a39d181b44ebda795bca4bc89b621ef90
 
 x-wind-image: &wind-image
   image: ghcr.io/jortgroen/wind-turbine-map-api@sha256:66f97333bea9ab3cce5d6704abee4a408086cf75ed55f05e86382decadc51419
