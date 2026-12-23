@@ -98,6 +98,20 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .radio-item input { margin: 0 8px; accent-color: var(--accent); }
 .radio-item label { flex: 1; padding: 5px 0; cursor: pointer; }
 
+#funding {
+    display: flex;
+    flex: none;
+    gap: 12px;
+    padding: 10px 20px;
+    border-top: 1px solid var(--line);
+    font-size: 11px;
+    line-height: 1.4;
+}
+#funding img { flex: none; }
+#funding strong { font-size: 12px; }
+#funding p { margin: 2px 0; }
+#funding summary { cursor: pointer; }
+
 .info.legend {
     padding: 12px 14px;
     background: rgba(255, 255, 255, 0.94);
