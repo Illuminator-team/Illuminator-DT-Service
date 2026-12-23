@@ -1352,7 +1352,8 @@ function updateSidePanel(prop) {
             than is shown here.<br>
             Gas is the standard yearly use: the use in a year with average weather. It also counts small businesses. It can
             therefore differ from the gas figure of CBS, which is for homes in one real year. The scenario uses the weather
-            of 2023, a mild year, so its gas use is about 10% lower than on this map.
+            of one year: its gas use is about 10% lower than on this map in the mild year 2023, and about 4% higher in the cold
+            year 2012.
             ${region.gasNote || ''}<br>
             ${region.feedInNote ? `${region.feedInNote}<br>` : ''}
             Source: ${sourceLabel}.

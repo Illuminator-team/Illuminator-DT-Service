@@ -223,7 +223,52 @@ test('the map script checks for the panel before every use', () => {
 
 test('the result explains why its gas use differs from the gas map', () => {
     const { evaluate } = panelContext();
-    const note = evaluate('electrificationWeatherNote({ gas_use_m3_before: 901, gas_use_m3_standard_year: 1000 })');
-    assert.match(note, /1\.000 m³, as on the gas map; here it is 10% less/);
+    const note = (used, year) => evaluate(`electrificationWeatherNote({ gas_use_m3_before: ${used}, gas_use_m3_standard_year: 1000 }, ${year})`)
+        .replace(/\s+/g, ' ');
+    assert.match(note(901, 2023), /weather of 2023: 10% less than the 1\.000 m³ in a year with average weather/);
+    assert.match(note(1038, 2012), /weather of 2012: 4% more than the 1\.000 m³/);
     assert.equal(evaluate('electrificationWeatherNote({ gas_use_m3_before: 0, gas_use_m3_standard_year: 0 })'), '');
+});
+
+const WINTERS = [{ winter_id: 'mild', weather_year: 2023 }, { winter_id: 'cold', weather_year: 2012 }];
+
+test('the cold winter is the first choice, and an older server gets no winter in the request', () => {
+    const metadata = { electrification_scenario: { winters: WINTERS, regions: { delft: { winters: WINTERS.slice(0, 1) } } } };
+    assert.deepEqual(scenario.allowedWinters(metadata), [{ id: 'cold', year: 2012 }, { id: 'mild', year: 2023 }]);
+    assert.deepEqual(scenario.allowedWinters(metadata, 'delft'), [{ id: 'mild', year: 2023 }]);
+    assert.deepEqual(scenario.allowedWinters({ electrification_scenario: {} }), []);
+    const input = { fraction: 0.5, cop: 3, view: 'full' };
+    assert.equal(scenario.buildRequest(['1811AB'], { ...input, winter: 'cold' }).winter, 'cold');
+    assert.ok(!('winter' in scenario.buildRequest(['1811AB'], { ...input, winter: null })));
+});
+
+test('the texts name the weather of the chosen winter, and call the cold peak a low estimate', () => {
+    const { evaluate } = panelContext();
+    const show = (name, result) => evaluate(`${name}(${JSON.stringify(result)})`).replace(/\s+/g, ' ');
+    const of = (winter, extra = {}) => ({
+        winter: { ...winter, cop_year: 2.84, cop_at_peak: 1.52, outdoor_c_at_peak: -14.9 },
+        electrified_fraction: 0.5, provenance: { load_year: 2023 }, supply_areas: [], ...extra
+    });
+    const [mild, cold] = WINTERS.map((winter) => of(winter));
+    assert.match(show('electrificationLimitsMarkup', cold), /weather of 2012.*only 1997 and 2012.*low estimate: electric backup heating is not included\./);
+    assert.match(show('electrificationLimitsMarkup', of(WINTERS[1], { supply_areas: [{ congestion: [{}] }] })), /not included, and the load before the change keeps the weather of 2023/);
+    assert.match(show('electrificationLimitsMarkup', mild), /weather of 2023, a mild year\. In a cold winter the peak is higher/);
+    assert.match(show('electrificationEfficiencyMarkup', cold), /weather of 2012: 2,8 on average, and 1,5 .* at -15 °C/);
+    assert.match(show('electrificationEfficiencyMarkup', of(WINTERS[1], { electrified_fraction: 0 })), /At 0%.*changes nothing/);
+    const labels = (result) => JSON.parse(evaluate(`JSON.stringify(electrificationChartChoices(${JSON.stringify(result)}))`)).map(({ label }) => label);
+    assert.deepEqual(labels(cold), ['Heating per day (selected postcodes), weather of 2012']);
+    assert.deepEqual(labels(mild), ['Heating per day (selected postcodes)']);
+});
+
+test('a station shows both winters side by side, and nothing about them from an older server', () => {
+    const { evaluate } = panelContext();
+    const area = { winters: [
+        { ...WINTERS[0], added_peak_kw: 100, max_after_mw: 10, after: [{ hours: 0 }] },
+        { ...WINTERS[1], added_peak_kw: 230, max_after_mw: 12, after: [{ hours: 34 }] }
+    ] };
+    const markup = evaluate(`electrificationWintersMarkup(${JSON.stringify(area)}, 'cold')`);
+    assert.match(markup, /data-chosen="true">Cold winter \(2012\)<\/th><th>Mild winter \(2023\)/);
+    assert.match(markup, /230<\/td><td>100/);
+    assert.match(markup, /about 30<\/td><td>0/);
+    assert.equal(evaluate('electrificationWintersMarkup({})'), '');
 });

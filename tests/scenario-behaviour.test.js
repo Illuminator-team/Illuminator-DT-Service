@@ -2,7 +2,7 @@
 // Does the page react to the sliders as a user expects? Checks every figure and chart of the scenario panel, with
 // the answers of a running server. Skipped without SCENARIO_URL:
 //   SCENARIO_URL=http://127.0.0.1:8080 SCENARIO_POSTCODES=9999XA,9999XH node --test tests/scenario-behaviour.test.js
-// SCENARIO_REGION names another region. Through Traefik the URL ends in /models/congestion.
+// SCENARIO_REGION names another region, SCENARIO_WINTER another winter than the load year (mild, cold). Through Traefik the URL ends in /models/congestion.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -10,7 +10,7 @@ const test = require('node:test');
 const vm = require('node:vm');
 const scenario = require('../policy-tool-frontend/electrification-scenario.js');
 
-const { SCENARIO_URL: url, SCENARIO_REGION: region = null, SCENARIO_VIEW: view = 'full' } = process.env;
+const { SCENARIO_URL: url, SCENARIO_REGION: region = null, SCENARIO_VIEW: view = 'full', SCENARIO_WINTER: winter = null } = process.env;
 const postcodes = (process.env.SCENARIO_POSTCODES || '').split(',').filter(Boolean);
 const COPS = [1, 3, 6];
 const FRACTIONS = [0, 0.3, 0.7, 1];
@@ -24,7 +24,8 @@ vm.runInContext(fs.readFileSync(path.join(__dirname, '../policy-tool-frontend/el
 function shown(result) {
     context.result = result;
     return JSON.parse(vm.runInContext(`JSON.stringify({
-        text: [electrificationHeatMarkup(result), ...result.supply_areas.map(electrificationAreaMarkup)],
+        text: [electrificationHeatMarkup(result), electrificationLimitsMarkup(result),
+            ...result.supply_areas.map((area) => electrificationAreaMarkup(area, result.winter?.winter_id))],
         charts: Object.fromEntries(electrificationChartChoices(result).map(({ value, label }) =>
             [label, electrificationChartData(result, value).datasets.map(({ label: name, data }) => ({ name, values: data.map(({ y }) => y) }))]))
     })`, context));
@@ -37,7 +38,7 @@ async function ask(fraction, cop) {
         const response = await fetch(`${url}/scenarios/electrification`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(scenario.buildRequest(postcodes, { fraction, cop, view, region }))
+            body: JSON.stringify(scenario.buildRequest(postcodes, { fraction, cop, view, region, winter }))
         });
         assert.equal(response.status, 200, await response.clone().text());
         const result = await response.json();
@@ -95,6 +96,22 @@ test('a higher share gives more electricity and less gas, and the chart adds up 
             now.result.supply_areas.forEach((area, j) => {
                 assert.ok(area.added_peak_kw >= before.result.supply_areas[j].added_peak_kw, area.supply_area_id);
             });
+        }
+    }
+});
+
+test('every place that names the chosen winter gives the same figures', options, async () => {
+    for (const cop of COPS) {
+        const { result } = await ask(0.7, cop);
+        if (!result.winter) continue;
+        if (winter) assert.equal(result.winter.winter_id, winter);
+        for (const area of result.supply_areas) {
+            const now = area.winters.find((item) => item.winter_id === result.winter.winter_id);
+            assert.equal(now.added_peak_kw, area.added_peak_kw);
+            if (area.series) assert.equal(now.max_after_mw, Math.max(...area.series.daily.max_after_mw));
+            if (area.congestion) assert.deepEqual(now.after, area.congestion.map((item) => item.after));
+            const peaks = Object.fromEntries(area.winters.map((item) => [item.winter_id, item.added_peak_kw]));
+            if (area.added_peak_kw > 0) assert.ok(peaks.cold > peaks.mild, area.supply_area_id);
         }
     }
 });

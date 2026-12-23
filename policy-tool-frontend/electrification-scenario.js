@@ -41,7 +41,14 @@
         return VIEWS.slice(0, last + 1);
     }
 
-    function buildRequest(postcodes, { fraction, cop, view, region = null }) {
+    // The winters of the server, the coldest choice first; empty for a server before 0.9.0.
+    function allowedWinters(metadata, region = null) {
+        const all = metadata?.electrification_scenario;
+        const winters = (region ? all?.regions?.[region] : all)?.winters ?? [];
+        return [...winters].reverse().map(({ winter_id: id, weather_year: year }) => ({ id, year }));
+    }
+
+    function buildRequest(postcodes, { fraction, cop, view, region = null, winter = null }) {
         const selected = [...new Set([...postcodes].map(normalizePostcode))].sort();
         if (!selected.length) throw new Error('Select at least one postcode.');
         if (selected.length > MAX_POSTCODES) {
@@ -51,7 +58,8 @@
         if (!(cop >= 1 && cop <= 6)) throw new Error('The COP must be between 1 and 6.');
         if (!VIEWS.includes(view)) throw new Error('Unknown view.');
         return {
-            postcodes: selected, electrified_fraction: fraction, cop, view, ...(region ? { region } : {})
+            postcodes: selected, electrified_fraction: fraction, cop, view, ...(region ? { region } : {}),
+            ...(winter ? { winter } : {})
         };
     }
 
@@ -140,7 +148,7 @@
     );
 
     return {
-        VIEWS, normalizePostcode, parsePostcodes, allowedViews, buildRequest, errorMessage,
+        VIEWS, normalizePostcode, parsePostcodes, allowedViews, allowedWinters, buildRequest, errorMessage,
         excludedSummary, roundedHours, loadWaitingList, noGasSummary, limitState, dailyPoints, quarterPoints, loadMetadata, run
     };
 }));
