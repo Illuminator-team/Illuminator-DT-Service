@@ -34,6 +34,9 @@ let currentMetric = 'gas';
 let heatingMethodLayer = null;
 let heatingMethodLoading = false;
 let heatingMethodFailed = false;
+let energyProfilesLayer = null;
+let energyProfilesLoading = false;
+let energyProfilesFailed = false;
 let pc6LayerSource = 'loading';
 let pvLayerSource = 'loading';
 const gridLayerSources = {
@@ -462,6 +465,7 @@ function refreshLayerStatus() {
         consumption_areas: consumptionAreasLayerSource,
         public_wind_turbines: windTurbinesLayerSource,
         heating_method: heatingMethodLayer ? 'published_file' : heatingMethodFailed ? 'failed' : 'loading',
+        energy_profiles: energyProfilesLayer ? 'published_file' : energyProfilesFailed ? 'failed' : 'loading',
         heat_network: getHeatNetworkSource(),
         ...heatLayerSources
     };
@@ -483,7 +487,7 @@ function updateLayerQualitySummary() {
             : isConsumption ? 'Datacompleetheid 1-2/3'
             : isPvCapacity ? 'Datacompleetheid 1-2/3' : 'Datacompleetheid 2/3';
     // Nobody assessed the published neighbourhood files.
-    const isAssessed = currentMetric !== 'heating_method';
+    const isAssessed = !['heating_method', 'energy_profiles'].includes(currentMetric);
     if (!isAssessed) label.textContent = 'Datacompleetheid niet beoordeeld';
     meter.style.display = isAssessed ? '' : 'none';
     meter.title = (isPvCapacity || isGrid || isWind || isHeat || isEv || isConsumption)
@@ -639,7 +643,8 @@ function setActiveMapLayer(fitActive = false) {
         ev_chargers: evChargersLayer,
         consumption_areas: consumptionAreasLayer,
         public_wind_turbines: windTurbinesLayer,
-        heating_method: heatingMethodLayer
+        heating_method: heatingMethodLayer,
+        energy_profiles: energyProfilesLayer
     };
     const activeLayerName = ['gas', 'elec'].includes(currentMetric) ? 'pc6' : currentMetric;
     Object.entries(independentLayers).forEach(([layerName, layer]) => {
@@ -726,6 +731,43 @@ function updateHeatingMethodSidePanel(prop) {
             adapted (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>).
         </div>
     `;
+}
+
+// The borders are those of the heating layer: both follow the CBS neighbourhoods of 2025.
+async function ensureEnergyProfilesLayer() {
+    if (energyProfilesLayer || energyProfilesLoading) return;
+    energyProfilesLoading = true;
+    energyProfilesFailed = false;
+    try {
+        const [borders, totals] = await Promise.all([region.heating, `${region.profiles}index.json`].map(async (path) => {
+            const response = await fetch(path);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return response.json();
+        }));
+        energyProfilesLayer = L.geoJSON(borders, {
+            style: ({ properties }) => {
+                const kwh = totals[properties.buurt_code]?.import_kwh;
+                return {
+                    fillColor: EnergyProfiles.classColor(kwh),
+                    weight: 1, color: '#fff', opacity: 1, fillOpacity: Number.isFinite(kwh) ? 0.72 : 0.45
+                };
+            },
+            onEachFeature: ({ properties }, layer) => {
+                layer.bindTooltip(escapeHtml(properties.buurt_name), { sticky: true });
+                layer.on({
+                    mouseover: (e) => e.target.setStyle({ weight: 2, color: '#2f3640' }),
+                    mouseout: (e) => energyProfilesLayer.resetStyle(e.target),
+                    click: () => showEnergyProfile(openFeaturePanel(), properties, totals[properties.buurt_code], region.profiles)
+                });
+            }
+        });
+    } catch (e) {
+        console.error('Energy profiles load failed:', e);
+        energyProfilesFailed = true;
+    } finally {
+        energyProfilesLoading = false;
+    }
+    if (currentMetric === 'energy_profiles') setActiveMapLayer();
 }
 
 function createHeatMapLayer(layerId, featureCollection) {
@@ -1065,6 +1107,15 @@ function updateLegend() {
                     .map(({ label, color }) => `<i style="background:${color}"></i> ${label}<br>`).join('');
             return div;
         }
+        if (currentMetric === 'energy_profiles') {
+            const number = (mwh) => mwh.toLocaleString('nl-NL');
+            div.innerHTML = '<div class="legend-title">ELECTRICITY TAKEN (MWh/YEAR)</div>'
+                + EnergyProfiles.CLASSES.map(([limit, color], i, all) => {
+                    const from = i ? all[i - 1][0] : 0;
+                    return `<i style="background:${color}"></i> ${limit === Infinity ? `${number(from)} or more` : `${number(from)} to ${number(limit)}`}<br>`;
+                }).join('') + `<i style="background:${EnergyProfiles.NO_DATA_COLOR}"></i> Not available<br>`;
+            return div;
+        }
         if (currentMetric === 'grid_network') {
             div.innerHTML = '<div class="legend-title">ELECTRICITY GRID</div>';
             const entries = [
@@ -1361,6 +1412,7 @@ function updateConsumptionSidePanel(prop) {
                 </div>
             </div>
         </div>
+        <div id="model-comparison"></div>
         ${qualityMarkup(prop)}
         <div class="pv-provenance">
             <strong>CONSUMPTION MODEL</strong><br>
@@ -1369,6 +1421,10 @@ function updateConsumptionSidePanel(prop) {
             <a href="/models/consumption/metadata" target="_blank" rel="noopener">Model metadata</a>
         </div>
     `;
+    if (region.profiles) {
+        showModelComparison(document.getElementById('model-comparison'), prop.spatial_unit_code,
+            Number(prop.annual_electricity_consumption_kwh ?? prop.annual_electricity_kwh), region.profiles);
+    }
 }
 
 function updateGridLineSidePanel(prop) {
@@ -1687,6 +1743,7 @@ document.querySelectorAll('input[name="layer"]').forEach(radio => {
         setActiveMapLayer(true);
         if (currentMetric === 'grid_network') showGridCapacityWhenLoaded();
         if (currentMetric === 'heating_method') ensureHeatingMethodLayer();
+        if (currentMetric === 'energy_profiles') ensureEnergyProfilesLayer();
     });
 });
 
