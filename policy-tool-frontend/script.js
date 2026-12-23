@@ -1319,8 +1319,8 @@ function updateSidePanel(prop) {
             of the postcode. Large connections, such as shared boilers and large companies, are not included. Solar
             power that is used directly is in neither electricity figure, so homes with solar panels use more electricity
             than is shown here.<br>
-            Gas is the standard yearly use: the use in a year with average weather. It also counts small businesses. The gas
-            figure of CBS for homes in 2023, a mild year, is lower.<br>
+            Gas is the standard yearly use: the use in a year with average weather. It also counts small businesses. It can
+            therefore differ from the gas figure of CBS, which is for homes in one real year.<br>
             ${region.feedInNote ? `${region.feedInNote}<br>` : ''}
             Source: ${sourceLabel}.
         </div>
