@@ -120,6 +120,27 @@ function fillProfilePeriods(profile) {
     document.getElementById('profile-next').onclick = () => step(1);
 }
 
+// Under the modelled electricity use of a neighbourhood: the figure of the grid operators, and a warning when
+// the two differ by more than half.
+async function showModelComparison(box, code, modelKwh, folder) {
+    let totals;
+    try {
+        const response = await fetch(`${folder}index.json`);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        totals = await response.json();
+    } catch (e) {
+        console.error('Profile totals load failed:', e);
+        return;
+    }
+    const kwh = totals[code]?.import_kwh;
+    const differs = EnergyProfiles.differsFromModel(modelKwh, kwh);
+    if (differs === null || !box.isConnected) return;
+    box.innerHTML = `${profileFigure('For comparison: grid operators, Nov 2025 to Oct 2026', `${profileNumber(kwh)} kWh/year`)}
+        ${differs ? `<p class="electrification-warning">The model differs by more than half from the figure of the grid
+            operators. The difference is mainly in the use of companies: the model estimates how it is spread over the
+            neighbourhoods. Do not rely on this figure for one neighbourhood.</p>` : ''}`;
+}
+
 function profileFigure(label, value) {
     return `<div class="data-group"><div class="data-label">${label}</div><div class="data-value">${value}</div></div>`;
 }
@@ -145,8 +166,9 @@ async function showEnergyProfile(panel, properties, totals, folder) {
             therefore differ from the real one. Public lighting and pumps without a meter are not included. "Not
             available" means that the operators do not publish the value, for example for privacy. A few hours of gas
             are below zero in the source; they are shown unchanged.<br>
-            The electricity can differ a lot from the layer "Modelled electricity use per area", which models 2023 and
-            spreads the use of companies over the neighbourhoods.<br>
+            ${Regions.hasLayer(region, 'consumption_areas')
+        ? `The electricity can differ a lot from the layer "Modelled electricity use per area", which models 2023 and
+            estimates how the use of companies is spread over the neighbourhoods.<br>` : ''}
             Electricity: November 2025 to October 2026, per quarter of an hour. Gas: October 2025 to September 2026, per hour.<br>
             Source: Energiegebiedsprofielen, gezamenlijke netbeheerders 2026, adapted. De gezamenlijke regionale
             netbeheerders behouden hun intellectuele eigendomsrechten (zoals het databankenrecht).

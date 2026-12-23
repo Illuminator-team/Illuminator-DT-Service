@@ -1412,6 +1412,7 @@ function updateConsumptionSidePanel(prop) {
                 </div>
             </div>
         </div>
+        <div id="model-comparison"></div>
         ${qualityMarkup(prop)}
         <div class="pv-provenance">
             <strong>CONSUMPTION MODEL</strong><br>
@@ -1420,6 +1421,10 @@ function updateConsumptionSidePanel(prop) {
             <a href="/models/consumption/metadata" target="_blank" rel="noopener">Model metadata</a>
         </div>
     `;
+    if (region.profiles) {
+        showModelComparison(document.getElementById('model-comparison'), prop.spatial_unit_code,
+            Number(prop.annual_electricity_consumption_kwh ?? prop.annual_electricity_kwh), region.profiles);
+    }
 }
 
 function updateGridLineSidePanel(prop) {

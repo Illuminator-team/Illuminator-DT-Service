@@ -26,6 +26,12 @@
         timeZone: 'Europe/Amsterdam', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit'
     });
 
+    // Does the modelled yearly use differ by more than half from the profile? Null when one of them is missing.
+    function differsFromModel(modelKwh, profileKwh) {
+        if (!Number.isFinite(modelKwh) || !Number.isFinite(profileKwh)) return null;
+        return Math.max(modelKwh, profileKwh) > 1.5 * Math.min(modelKwh, profileKwh);
+    }
+
     function classColor(kwh) {
         if (!Number.isFinite(kwh)) return NO_DATA_COLOR;
         return CLASSES.find(([limit]) => kwh / 1000 < limit)[1];
@@ -124,5 +130,5 @@
         return { value: values[index] / SERIES[name].hours, day: clock(name).days[index] };
     }
 
-    return { CLASSES, NO_DATA_COLOR, classColor, decode, perDay, averageDay, week, addDays, weeks, months, peak };
+    return { CLASSES, NO_DATA_COLOR, classColor, differsFromModel, decode, perDay, averageDay, week, addDays, weeks, months, peak };
 }));

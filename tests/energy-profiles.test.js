@@ -71,3 +71,13 @@ test('the colour follows the use and is grey without a value', () => {
     assert.equal(Profiles.classColor(999999), Profiles.CLASSES[0][1]);
     assert.equal(Profiles.classColor(1000000), Profiles.CLASSES[1][1]);
 });
+
+test('a model figure that differs by more than half from the profile gets a warning', () => {
+    assert.equal(Profiles.differsFromModel(44, 15), true);
+    assert.equal(Profiles.differsFromModel(5.7, 15.8), true);
+    assert.equal(Profiles.differsFromModel(24, 20.7), false);
+    assert.equal(Profiles.differsFromModel(1.7, 0), true);
+    assert.equal(Profiles.differsFromModel(0, 0), false);
+    assert.equal(Profiles.differsFromModel(5, null), null);
+    assert.equal(Profiles.differsFromModel(NaN, 5), null);
+});
