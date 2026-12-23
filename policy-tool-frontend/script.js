@@ -1406,7 +1406,12 @@ function updatePvSidePanel(prop) {
             companies, both provisional. The figures per neighbourhood are estimates.
             Homes: spread by the CBS figures per neighbourhood of 2022. Companies, including solar parks: spread by the roof
             area of buildings without homes, so a solar park is not shown at its real place.
+            This is the capacity of the panels, not their production. "Fed into the grid" in the energy profiles is lower than the
+            production, because part of the solar power is used directly, and it comes from another source and period.<br>
             ${isPvWithoutHomes(prop) ? 'CBS does not publish the panels of homes here, so the real total is higher or equal.' : ''}<br>
+            ${['BU03611004', 'BU03611001'].includes(prop.cbs_buurt_code) ? `The address register (BAG) listed more than 200 holiday
+            homes in Oost-Graftdijk and 48 in West-Graftdijk by mistake. They are removed, so the roof area and this estimate are
+            lower than before December 2026.<br>` : ''}
             Model version: ${escapeHtml(prop.model_version)}<br>
             <a href="/models/pv/metadata" target="_blank" rel="noopener">Model metadata</a>
         </div>
