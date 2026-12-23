@@ -130,11 +130,12 @@ Transformer profile inspection uses a persisted fixed-year baseline. See
 [`docs/transformer-profile-baseline.md`](docs/transformer-profile-baseline.md)
 for its aggregation behavior, cache lifecycle, and temporary 2023/2024 calendar
 alignment limitation.
-The Grid view loads `rdp:grid_lines`, `rdp:grid_transformers`,
-`rdp:grid_lv_mv_transformer_reach`, and
-`rdp:grid_mv_hv_transformer_reach` from GeoServer WFS. Its checkboxes
-independently control every voltage tier, both transformer types, and both
-PC6 share maps. A PC6 for which Grid could not determine a station is shown
+The Grid view loads `rdp:grid_lines`, `rdp:grid_transformers`, and
+`rdp:grid_lv_mv_transformer_reach` from GeoServer WFS. Its checkboxes
+independently control every voltage tier, both transformer types, and the LV/MV
+PC6 share map. `rdp:grid_mv_hv_transformer_reach` is still published but not on
+the page: the grid model cannot tell which station feeds a postcode, and it often
+named another station than the capaciteitskaart. A PC6 for which Grid could not determine a station is shown
 grey and dashed. A separate checkbox adds `rdp:grid_capacity_limits`, the EDSN
 capaciteitskaart: each PC6 is coloured by its voedingsgebied when withdrawal and
 injection share one, and its panel shows the transport capacity, queue and

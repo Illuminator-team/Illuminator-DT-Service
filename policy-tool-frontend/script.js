@@ -22,7 +22,6 @@ let pvLayer;
 let gridLineLayers = {};
 let gridTransformerLayers = {};
 let gridLvMvReachLayer;
-let gridMvHvReachLayer;
 let gridCapacityLayer;
 let gridHasFit = false;
 let windTurbinesLayer;
@@ -40,8 +39,7 @@ let pvLayerSource = 'loading';
 const gridLayerSources = {
     grid_lines: 'loading',
     grid_transformers: 'loading',
-    grid_lv_mv_transformer_reach: 'loading',
-    grid_mv_hv_transformer_reach: 'loading'
+    grid_lv_mv_transformer_reach: 'loading'
 };
 // The capaciteitskaart is optional and loaded on first use; it does not count
 // towards the grid status.
@@ -502,7 +500,6 @@ function allGridLayers() {
         ...Object.values(gridLineLayers),
         gridLvMvReachLayer,
         ...Object.values(gridTransformerLayers),
-        gridMvHvReachLayer,
         gridCapacityLayer
     ].filter(Boolean);
 }
@@ -520,7 +517,6 @@ function selectedGridLayers() {
     const layers = [];
     if (gridControlChecked('grid-capacity-areas') && gridCapacityLayer) layers.push(gridCapacityLayer);
     if (gridControlChecked('grid-lv-mv-reach') && gridLvMvReachLayer) layers.push(gridLvMvReachLayer);
-    if (gridControlChecked('grid-mv-hv-reach') && gridMvHvReachLayer) layers.push(gridMvHvReachLayer);
     if (gridControlChecked('grid-lv-lines') && gridLineLayers.lv) layers.push(gridLineLayers.lv);
     if (gridControlChecked('grid-mv-lines') && gridLineLayers.mv) layers.push(gridLineLayers.mv);
     if (gridControlChecked('grid-hv-lines') && gridLineLayers.hv) layers.push(gridLineLayers.hv);
@@ -979,32 +975,6 @@ async function loadMap() {
 
 
     try {
-        const result = await Pc6MapData.loadGridMvHvReachFeatureCollection(fetch);
-        gridMvHvReachLayer = L.geoJSON(result.data, {
-            renderer: gridCanvasRenderer,
-            style: gridReachStyle,
-            onEachFeature: (feature, layer) => {
-                layer.on({
-                    mouseover: (event) => event.target.setStyle({ weight: 4, fillOpacity: 0.22 }),
-                    mouseout: (event) => event.target.setStyle(gridReachStyle(feature)),
-                    click: (event) => {
-                        updateGridReachSidePanel(feature.properties, 'MV/HV');
-                        map.fitBounds(event.target.getBounds(), { padding: [40, 40] });
-                    }
-                });
-            }
-        });
-        updateLayerStatus('grid_mv_hv_transformer_reach', result.source);
-    } catch (error) {
-        console.error('Grid MV/HV transformer reach load failed:', error);
-        updateLayerStatus('grid_mv_hv_transformer_reach', 'failed', error.message);
-        const control = document.getElementById('grid-mv-hv-reach');
-        control.disabled = true;
-        control.parentElement.title = 'MV/HV transformer reach layer is unavailable';
-    }
-
-
-    try {
         const result = await Pc6MapData.loadWindTurbinesFeatureCollection(fetch);
         windTurbinesLayer = L.geoJSON(result.data, {
             pointToLayer: (feature, latlng) => L.circleMarker(latlng, windTurbineStyle(feature)),
@@ -1103,13 +1073,12 @@ function updateLegend() {
                 ['grid-hv-lines', '#24292e', 'HV lines'],
                 ['grid-lv-mv-transformers', '#7651a8', 'LV / MV transformers'],
                 ['grid-mv-hv-transformers', '#e58c2c', 'MV / HV transformers'],
-                ['grid-lv-mv-reach', '#7a4c9f', 'LV / MV reach (PC6 shares)'],
-                ['grid-mv-hv-reach', '#16845b', 'MV / HV reach (PC6 shares)']
+                ['grid-lv-mv-reach', '#7a4c9f', 'LV / MV reach (PC6 shares, model estimate)']
             ];
             entries.filter(([id]) => gridControlChecked(id)).forEach(([, color, label]) => {
                 div.innerHTML += `<i style="background:${color}"></i> ${label}<br>`;
             });
-            if (gridControlChecked('grid-mv-hv-reach') || gridControlChecked('grid-lv-mv-reach')) {
+            if (gridControlChecked('grid-lv-mv-reach')) {
                 div.innerHTML += '<i style="background:#9ca3af;opacity:0.5"></i> Reach: no station determined<br>';
             }
             if (gridControlChecked('grid-capacity-areas')) {
