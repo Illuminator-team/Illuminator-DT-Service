@@ -1,18 +1,18 @@
 """Make the postcode map of a region: CBS PC6 areas (PDOK) with the annual use per connection
 of the grid operators. A value that is not published stays empty (null).
 
-usage: make_pc6_map.py ENERGY_CSV OUT.geojson WEST SOUTH EAST NORTH OPERATOR.csv...
+usage: make_pc6_map.py ENERGY_CSV OUT.geojson WEST SOUTH EAST NORTH CAPACITY_MAP_PC6_CSV OPERATOR=FILE.csv...
 """
 import csv, json, sys, urllib.parse, urllib.request
 from pathlib import Path
-from make_energy_file import operator_rows, row_of
+from make_energy_file import capacity_map, operator_rows, row_of
 
 energy, out = sys.argv[1:3]; w, s, e, n = map(float, sys.argv[3:7])
 URL = "https://service.pdok.nl/cbs/postcode6/2024/wfs/v1_0"
 with open(energy) as f:
     rows = list(csv.DictReader(f, delimiter=";"))
 gas = {r["postcode"]: float(r["p6_gasm3_2023"]) for r in rows}
-electricity = row_of(operator_rows(sys.argv[7:], "ELK"), gas)
+electricity = row_of(operator_rows(sys.argv[8:], "ELK"), gas, capacity_map(sys.argv[7], "RNB_postcode"))
 def rounded(c):
     return [round(c[0], 6), round(c[1], 6)] if isinstance(c[0], (int, float)) else [rounded(x) for x in c]
 found, start = {}, 0

@@ -122,7 +122,7 @@
         "datacompleetheid": 2,
         "datacompleetheid_label": "redelijke betrouwbaarheid",
         "datacompleetheid_method": "delft-pc6-layer-qualitative-v1",
-        "evidence_summary": "Averages for small connections from the open data of Stedin and Westland Infra (1 January 2026), by postcode or postcode range, on CBS PC6 areas of 2024. Large consumers, block heating and district heating are not included."
+        "evidence_summary": "Averages for small connections from the open data of Stedin (1 January 2026, CC BY 4.0), by postcode or postcode range, on CBS PC6 areas of 2024. Large consumers, block heating and district heating are not included."
       },
       "services": {
         "wfs": "/geoserver/rdp/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=delft_pc6_energy&outputFormat=application%2Fjson&srsName=EPSG%3A4326",

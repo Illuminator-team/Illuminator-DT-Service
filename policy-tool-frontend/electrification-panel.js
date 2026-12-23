@@ -429,6 +429,12 @@ async function initializeElectrificationPanel(onSelectionChange) {
     });
     initializeElectrificationChartDialog();
     initializeElectrificationGroups();
+    if (electrificationRegion.openPoints) {
+        const box = electrificationElement('open-points');
+        box.querySelector('ul').innerHTML = electrificationRegion.openPoints
+            .map((point) => `<li>${escapeHtml(point)}</li>`).join('');
+        box.hidden = false;
+    }
     if (electrificationRegion.example) electrificationElement('input').placeholder = electrificationRegion.example;
     updateElectrificationControls();
     try {

@@ -292,6 +292,9 @@ input[type="text"] {
 .more { margin: 8px 0; }
 .more summary { color: var(--accent); cursor: pointer; font-size: 12px; font-weight: 600; }
 
+#electrification-open-points { font-size: 12px; line-height: 1.45; }
+#electrification-open-points summary { font-weight: 600; cursor: pointer; }
+#electrification-open-points ul { margin: 8px 0 0; padding-left: 18px; }
 .electrification-note { margin: 6px 0 12px; color: var(--ink-soft); font-size: 11px; }
 .electrification-table { width: 100%; margin: 8px 0; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
 .electrification-table th, .electrification-table td { padding: 5px 0 5px 8px; border-bottom: 1px solid var(--line); text-align: right; }
