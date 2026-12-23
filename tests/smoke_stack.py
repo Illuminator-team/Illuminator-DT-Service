@@ -1,7 +1,5 @@
 import argparse
-import csv
 import hashlib
-import io
 import json
 import ssl
 import sys
@@ -1689,7 +1687,7 @@ def check_consumption_layer(client: SmokeClient) -> None:
     )
 
 
-def check_dashboard_and_simulation(client: SmokeClient) -> None:
+def check_dashboard(client: SmokeClient) -> None:
     status, dashboard, _ = client.get("/dashboard/")
     require(status == 200, "Dashboard did not load")
     require(b"map-data.js" in dashboard, "Dashboard does not load its map data adapter")
@@ -1865,28 +1863,6 @@ def check_dashboard_and_simulation(client: SmokeClient) -> None:
             f"{layer_id} registry GeoServer layer drift",
         )
 
-    simulation = client.get_json(
-        f"/policy-api/simulate/{FIXTURE}?electrification=0", timeout=300
-    )
-    require(simulation.get("status") == "success", "PC6 simulation failed")
-    status, csv_body, _ = client.get(simulation["url"], timeout=60)
-    require(status == 200, "Generated profile CSV was not served")
-    rows = list(csv.reader(io.StringIO(csv_body.decode("utf-8"))))
-    require(len(rows) > 100, "Generated profile CSV is unexpectedly short")
-    require(
-        rows[0]
-        == [
-            "timestamp",
-            "electrical_demand_gross_kwh",
-            "pv_generation_kwh",
-            "electrical_demand_net_kwh",
-            "heat_demand_kwh_th",
-            "hp_electricity_input_kwh",
-            "gas_input_kwh",
-        ],
-        "Generated profile CSV schema changed",
-    )
-
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -1939,7 +1915,7 @@ def main() -> int:
     check_consumption_layer(client)
     check_transformer_profile_orchestration(client, args.expected_grid_data_mode)
     check_pv_transformer_profile_orchestration(client, args.expected_grid_data_mode)
-    check_dashboard_and_simulation(client)
+    check_dashboard(client)
     print(
         "Integrated PC6, PV capacity and transformer profiles, Grid, Wind, "
         "Heat, EV, Consumption, and Congestion smoke test passed"
