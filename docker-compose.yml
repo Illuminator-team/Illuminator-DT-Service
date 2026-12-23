@@ -36,8 +36,6 @@ services:
       volumes:
         # Mount HTML/JS/CSS code
         - ./policy-tool-frontend:/usr/share/nginx/html/dashboard:ro
-        # Mount the shared volume so Nginx can serve the generated CSVs
-        - policy-tool-data:/usr/share/nginx/html/dashboard/processed
       labels:
         - "traefik.enable=true"
         - "traefik.http.routers.dashboard.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/dashboard`)"
@@ -52,7 +50,6 @@ services:
       image: ${COMPOSE_PROJECT_NAME}-policy-tool-backend
       build: ./policy-tool-backend
       volumes:
-        - policy-tool-data:/app/data/processed
         - transformer-profile-cache:/app/data/transformer-profiles:ro
         - ./layer-publisher/layer-manifest.json:/app/config/layer-manifest.json:ro
         - ./policy-tool-frontend/data/alkmaar_energy_map.geojson:/app/config/alkmaar_energy_map.geojson:ro
@@ -1026,7 +1023,6 @@ volumes:
   timescale-pg17-data:
   grafana-data:
   volumes:
-  policy-tool-data:
   transformer-profile-cache:
   pv-raw-cache:
   pv-generated-outputs:

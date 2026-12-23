@@ -230,7 +230,7 @@ dashboard loses an existing workflow, or either acceptance script fails.
 5. Restore `rdp_db` and the GeoServer configuration only when the release made
    an incompatible data change and the previous services cannot use the current
    state.
-6. Repeat the public-route and legacy `/simulate` checks after rollback.
+6. Repeat the public-route checks after rollback.
 
 Do not continue forward with fixture data, unpinned images, missing provenance,
 or partially initialized caches to make the deployment appear healthy.

@@ -1,76 +1,99 @@
 // The heating electrification panel. Loaded before script.js, which calls
 // `initializeElectrificationPanel` and asks `electrificationSelection` about the map.
+// Every change recalculates the scenario shortly after the last input.
+const ELECTRIFICATION_DELAY_MS = 350;
+const ELECTRIFICATION_COLORS = Object.freeze({
+    before: '#2a78d6', after: '#eb6834', limit: '#1c2333', gas: '#008a17', heatPump: '#6a4ce2'
+});
 const electrificationSelection = new Set();
 let electrificationChanged = () => {};
 let electrificationChart = null;
 let electrificationResult = null;
 let electrificationViews = [];
-let electrificationView = 'added_load';
-let electrificationRunning = false;
+let electrificationView = 'full';
+let electrificationTimer = null;
+// Counts the inputs; an answer that belongs to an earlier input is dropped.
+let electrificationInput = 0;
 
 const electrificationElement = (id) => document.getElementById(`electrification-${id}`);
 const electrificationNumber = (value, digits = 0) => Number(value).toLocaleString('nl-NL', {
     minimumFractionDigits: digits, maximumFractionDigits: digits
 });
 
-function electrificationPicking() {
-    return electrificationElement('pick').checked;
-}
-
 function setElectrificationStatus(message = '', state = '') {
     const status = electrificationElement('status');
     status.textContent = message;
     status.dataset.state = state;
+    electrificationElement('retry').hidden = state !== 'error' || !electrificationSelection.size
+        || !electrificationViews.length;
 }
 
 function updateElectrificationControls() {
-    const count = electrificationSelection.size;
-    electrificationElement('count').textContent = count === 1 ? '1 postcode' : `${count} postcodes`;
-    electrificationElement('target').dataset.state = count ? 'selected' : 'empty';
     const names = [...electrificationSelection].sort();
-    electrificationElement('list').textContent = names.length > 24
-        ? `${names.slice(0, 24).join(', ')} and ${names.length - 24} more`
-        : names.join(', ');
-    electrificationElement('clear').disabled = !count;
-    electrificationElement('run').disabled = !count || !electrificationViews.length
-        || electrificationRunning;
+    electrificationElement('count').textContent = String(names.length);
+    electrificationElement('chips').innerHTML = names.slice(0, 18).map((name) => (
+        `<button type="button" class="chip" data-postcode="${escapeHtml(name)}"`
+        + ` aria-label="Remove ${escapeHtml(name)}">${escapeHtml(name)}<span aria-hidden="true">×</span></button>`
+    )).join('') + (names.length > 18 ? `<span class="chip-more">+ ${names.length - 18} more</span>` : '');
+    electrificationElement('clear').hidden = !names.length;
+    electrificationElement('empty').hidden = names.length > 0;
     document.querySelectorAll('[data-electrification-view]').forEach((button) => {
         const view = button.dataset.electrificationView;
         button.disabled = !electrificationViews.includes(view);
-        button.title = button.disabled ? 'Not available on this server' : '';
         button.setAttribute('aria-pressed', String(view === electrificationView));
     });
 }
 
-// A changed input makes the shown result outdated, so it is removed.
-function resetElectrificationResult() {
+function hideElectrificationResult() {
     electrificationResult = null;
     if (electrificationChart) electrificationChart.destroy();
     electrificationChart = null;
     electrificationElement('output').hidden = true;
-    setElectrificationStatus();
+    if (electrificationElement('dialog').open) electrificationElement('dialog').close();
+}
+
+function updateElectrificationLabels() {
+    electrificationElement('fraction-value').textContent = `${electrificationElement('fraction').value}%`;
+    electrificationElement('cop-value').textContent = electrificationNumber(electrificationElement('cop').value, 1);
+}
+
+function electrificationInputChanged() {
+    electrificationInput += 1;
+    clearTimeout(electrificationTimer);
     updateElectrificationControls();
+    setElectrificationStatus();
+    if (!electrificationSelection.size || !electrificationViews.length) {
+        hideElectrificationResult();
+        return;
+    }
+    electrificationElement('output').dataset.state = 'outdated';
+    electrificationTimer = setTimeout(runElectrificationScenario, ELECTRIFICATION_DELAY_MS);
+}
+
+function electrificationSelectionChanged() {
+    electrificationChanged();
+    electrificationInputChanged();
 }
 
 function toggleElectrificationPostcode(value) {
-    // The other inputs are disabled during a run; the map is not.
-    if (electrificationRunning) return;
     const postcode = ElectrificationScenario.normalizePostcode(value);
     if (!electrificationSelection.delete(postcode)) electrificationSelection.add(postcode);
-    resetElectrificationResult();
-    electrificationChanged();
+    electrificationSelectionChanged();
+}
+
+function addElectrificationPostcode(value) {
+    electrificationSelection.add(ElectrificationScenario.normalizePostcode(value));
+    electrificationSelectionChanged();
 }
 
 function addElectrificationPostcodes() {
     const input = electrificationElement('input');
     const { postcodes, invalid } = ElectrificationScenario.parsePostcodes(input.value);
     postcodes.forEach((postcode) => electrificationSelection.add(postcode));
-    resetElectrificationResult();
-    electrificationChanged();
+    if (postcodes.length) electrificationSelectionChanged();
     input.value = invalid.join(' ');
-    if (invalid.length) {
-        setElectrificationStatus(`Not a postcode: ${invalid.slice(0, 8).join(', ')}`, 'error');
-    }
+    electrificationElement('input-error').textContent = invalid.length
+        ? `Not a postcode: ${invalid.slice(0, 8).join(', ')}` : '';
 }
 
 function electrificationRow(label, ...values) {
@@ -80,24 +103,61 @@ function electrificationRow(label, ...values) {
 
 function electrificationHeatMarkup(result) {
     const heat = result.heat;
+    const saved = heat.gas_use_m3_before - heat.gas_use_m3_after;
     const excluded = ElectrificationScenario.excludedSummary(result.excluded);
     return `
-        <table class="electrification-table">
-            <thead><tr><th>Per year</th><th>Before</th><th>After</th></tr></thead>
-            <tbody>
-                ${electrificationRow('Gas (m³)', electrificationNumber(heat.gas_use_m3_before), electrificationNumber(heat.gas_use_m3_after))}
-                ${electrificationRow('Heat from gas (MWh)', electrificationNumber(heat.gas_heat_kwh_before / 1000), electrificationNumber(heat.gas_heat_kwh_after / 1000))}
-                ${electrificationRow('Added electricity (MWh)', '', electrificationNumber(heat.added_electricity_kwh / 1000))}
-            </tbody>
-        </table>
+        <div class="tiles">
+            <div class="tile"><span>Gas saved</span>
+                <strong>${electrificationNumber(saved)}</strong><small>m³ per year</small></div>
+            <div class="tile"><span>Added electricity</span>
+                <strong>${electrificationNumber(heat.added_electricity_kwh / 1000)}</strong><small>MWh per year</small></div>
+        </div>
+        <details class="more"><summary>Before and after</summary>
+            <table class="electrification-table">
+                <thead><tr><th>Per year</th><th>Before</th><th>After</th></tr></thead>
+                <tbody>
+                    ${electrificationRow('Gas (m³)', electrificationNumber(heat.gas_use_m3_before), electrificationNumber(heat.gas_use_m3_after))}
+                    ${electrificationRow('Heat from gas (MWh)', electrificationNumber(heat.gas_heat_kwh_before / 1000), electrificationNumber(heat.gas_heat_kwh_after / 1000))}
+                </tbody>
+            </table>
+        </details>
         <p class="electrification-note">${electrificationNumber(result.postcodes_with_gas_data)} of
             ${electrificationNumber(result.postcodes_selected)} postcodes in the totals.
             ${excluded.length ? `Limited data: ${escapeHtml(excluded.join('; '))}.` : ''}</p>`;
 }
 
+function electrificationBadge(area) {
+    const state = ElectrificationScenario.limitState(area);
+    const badges = {
+        above: ['critical', '▲', 'Above limit'],
+        depends: ['warning', '◆', 'At the edge'],
+        within: ['good', '✓', 'Within limit']
+    };
+    if (!badges[state]) return '';
+    const [tone, icon, text] = badges[state];
+    return `<span class="badge" data-tone="${tone}"><span aria-hidden="true">${icon}</span> ${text}</span>`;
+}
+
+function electrificationPeakMarkup(area) {
+    if (!area.series || !area.limit) return '';
+    const before = Math.max(...area.series.daily.max_before_mw);
+    const after = Math.max(...area.series.daily.max_after_mw);
+    const scale = Math.max(before, after, area.limit.value) * 1.08;
+    const width = (value) => `${Math.max(0, 100 * value / scale).toFixed(2)}%`;
+    const bar = (label, value, kind) => `
+        <span>${label}</span>
+        <div class="peak-track"><i data-kind="${kind}" style="width:${width(value)}"></i>
+            <b style="left:${width(area.limit.value)}"></b></div>
+        <strong>${electrificationNumber(value, 1)} MW</strong>`;
+    return `
+        <div class="peak-title">Highest modelled load <span>│ limit ${electrificationNumber(area.limit.value, 1)} MW</span></div>
+        <div class="peak">${bar('Before', before, 'before')}${bar('After', after, 'after')}</div>`;
+}
+
 function electrificationCongestionMarkup(area) {
     if (!area.congestion) return '';
-    return area.congestion.map((item) => `
+    const main = area.congestion[0];
+    const tables = area.congestion.map((item) => `
         <table class="electrification-table">
             <thead><tr><th>Limit ${electrificationNumber(item.limit_mw, 2)} MW (power factor ${electrificationNumber(item.power_factor, 2)})</th><th>Before</th><th>After</th></tr></thead>
             <tbody>
@@ -107,42 +167,47 @@ function electrificationCongestionMarkup(area) {
                 ${electrificationRow('Highest overload (% of limit)', electrificationNumber(item.before.max_overload_pct_of_limit, 1), electrificationNumber(item.after.max_overload_pct_of_limit, 1))}
             </tbody>
         </table>`).join('');
+    return `
+        <div class="station-hours"><span>Hours above limit per year</span>
+            <strong>${electrificationNumber(main.before.hours, 1)} → ${electrificationNumber(main.after.hours, 1)}</strong></div>
+        <details class="more"><summary>All congestion figures</summary>${tables}</details>`;
 }
 
 function electrificationAreaMarkup(area) {
-    const limit = area.limit
-        ? `${electrificationNumber(area.limit.value, 1)} MW at power factor 1 (${area.limit.year})`
-        : 'not published';
     const share = area.added_peak_pct_of_limit === null
-        ? '' : ` (${electrificationNumber(area.added_peak_pct_of_limit, 2)}% of the limit)`;
+        ? '' : `<small>${electrificationNumber(area.added_peak_pct_of_limit, 2)}% of the limit</small>`;
+    const limit = area.limit
+        ? `Limit ${electrificationNumber(area.limit.value, 1)} MW at power factor 1 (${escapeHtml(area.limit.year)})`
+        : 'Limit not published';
     const missing = area.station_status === 'no_station_series'
         ? '<p class="electrification-note">Heat results only: there is no modelled station load for this supply area.</p>' : '';
     return `
-        <section class="electrification-area">
-            <h4>${escapeHtml(area.supply_area_id)}</h4>
-            <table class="electrification-table"><tbody>
-                ${electrificationRow('Postcodes', `${electrificationNumber(area.postcodes_included)} of ${electrificationNumber(area.postcodes_in_area)}`)}
-                ${electrificationRow('Published limit', limit)}
-                ${electrificationRow('Added electricity', `${electrificationNumber(area.added_electricity_kwh / 1000)} MWh`)}
-                ${electrificationRow('Added peak', `${electrificationNumber(area.added_peak_kw)} kW${share}`)}
-            </tbody></table>
-            ${missing}${electrificationCongestionMarkup(area)}
+        <section class="station">
+            <header><h4>${escapeHtml(area.supply_area_id)}</h4>${electrificationBadge(area)}</header>
+            <p class="electrification-note">${electrificationNumber(area.postcodes_included)} of
+                ${electrificationNumber(area.postcodes_in_area)} postcodes. ${limit}.</p>
+            <div class="station-added">
+                <div><span>Added peak</span><strong>${electrificationNumber(area.added_peak_kw)} kW</strong>${share}</div>
+                <div><span>Added electricity</span><strong>${electrificationNumber(area.added_electricity_kwh / 1000)} MWh</strong><small>per year</small></div>
+            </div>
+            ${electrificationPeakMarkup(area)}${missing}${electrificationCongestionMarkup(area)}
         </section>`;
 }
 
 function electrificationChartChoices(result) {
-    const choices = [{ value: 'heat', label: 'Heating per day (selected postcodes)' }];
+    const choices = [];
     result.supply_areas.forEach((area, index) => {
         if (!area.series) return;
         choices.push({ value: `daily:${index}`, label: `${area.supply_area_id}: highest modelled load per day` });
         choices.push({ value: `week:${index}`, label: `${area.supply_area_id}: modelled load, peak week` });
     });
+    choices.push({ value: 'heat', label: 'Heating per day (selected postcodes)' });
     return choices;
 }
 
 function electrificationChartData(result, choice) {
     const line = (label, data, color, extra = {}) => ({
-        label, data, borderColor: color, borderWidth: 1.5, pointRadius: 0, ...extra
+        label, data, borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: 0, ...extra
     });
     if (choice === 'heat') {
         const { start_date: start, gas_input_kwh: gas, heat_pump_electricity_kwh: pump } = result.daily;
@@ -151,8 +216,8 @@ function electrificationChartData(result, choice) {
             unit: 'MWh per day',
             timeUnit: 'month',
             datasets: [
-                line('Gas', ElectrificationScenario.dailyPoints(start, mwh(gas)), '#d97706'),
-                line('Heat pumps, including existing non-gas heating', ElectrificationScenario.dailyPoints(start, mwh(pump)), '#2980b9')
+                line('Gas', ElectrificationScenario.dailyPoints(start, mwh(gas)), ELECTRIFICATION_COLORS.gas),
+                line('Heat pumps, including existing non-gas heating', ElectrificationScenario.dailyPoints(start, mwh(pump)), ELECTRIFICATION_COLORS.heatPump)
             ]
         };
     }
@@ -164,11 +229,16 @@ function electrificationChartData(result, choice) {
             .map((values) => ElectrificationScenario.dailyPoints(daily.start_date, values))
         : [week.before_mw, week.after_mw]
             .map((values) => ElectrificationScenario.quarterPoints(week.start, values));
-    const datasets = [line('Before (modelled)', before, '#2980b9'), line('After (modelled)', after, '#c0392b')];
+    // The first dataset is drawn on top; "Before" is the thinner line over "After".
+    const datasets = [
+        line('Before (modelled)', before, ELECTRIFICATION_COLORS.before, { borderWidth: 1.5 }),
+        line('After (modelled)', after, ELECTRIFICATION_COLORS.after)
+    ];
     if (area.limit) {
         const ends = [before[0].x, before[before.length - 1].x];
         datasets.push(line(
-            'Limit at power factor 1', ends.map((x) => ({ x, y: area.limit.value })), '#1e272e', { borderDash: [5, 4] }
+            'Limit at power factor 1', ends.map((x) => ({ x, y: area.limit.value })),
+            ELECTRIFICATION_COLORS.limit, { borderDash: [6, 4], borderWidth: 1.5 }
         ));
     }
     return { unit: 'MW', timeUnit: kind === 'daily' ? 'month' : 'day', datasets };
@@ -176,8 +246,11 @@ function electrificationChartData(result, choice) {
 
 function renderElectrificationChart() {
     if (!electrificationResult) return;
-    const choice = electrificationElement('chart-select').value;
+    const select = electrificationElement('chart-select');
+    const choice = select.value;
+    electrificationElement('dialog-title').textContent = select.selectedOptions[0].text;
     const { unit, timeUnit, datasets } = electrificationChartData(electrificationResult, choice);
+    const font = { size: electrificationElement('dialog').open ? 13 : 10 };
     if (electrificationChart) electrificationChart.destroy();
     electrificationChart = new Chart(electrificationElement('canvas').getContext('2d'), {
         type: 'line',
@@ -191,95 +264,138 @@ function renderElectrificationChart() {
             scales: {
                 x: {
                     type: 'time',
-                    time: { unit: timeUnit, tooltipFormat: timeUnit === 'month' ? 'd MMM' : 'd MMM HH:mm' },
-                    ticks: { font: { size: 8 }, maxRotation: 0 }
+                    time: {
+                        unit: timeUnit,
+                        tooltipFormat: timeUnit === 'month' ? 'd MMM' : 'd MMM HH:mm',
+                        displayFormats: { month: 'MMM', day: 'd MMM' }
+                    },
+                    grid: { display: false },
+                    ticks: { font, maxRotation: 0 }
                 },
                 y: {
-                    title: { display: true, text: unit, font: { size: 9 } },
-                    ticks: { font: { size: 8 } }
+                    title: { display: true, text: unit, font },
+                    grid: { color: '#eceef4' },
+                    border: { display: false },
+                    ticks: { font }
                 }
             },
-            plugins: { legend: { position: 'top', labels: { boxWidth: 10, font: { size: 9 } } } }
+            plugins: {
+                legend: { position: 'top', align: 'start', labels: { boxWidth: 14, boxHeight: 2, font } },
+                tooltip: {
+                    callbacks: {
+                        label: ({ dataset, parsed }) => `${dataset.label}: ${electrificationNumber(parsed.y, 2)}`
+                    }
+                }
+            }
         }
     });
 }
 
 function renderElectrificationResult(result) {
+    const earlierChoice = electrificationResult ? electrificationElement('chart-select').value : null;
+    const earlierArea = electrificationResult?.supply_areas[Number(earlierChoice?.split(':')[1])]?.supply_area_id;
+    const earlierHadSeries = electrificationResult?.supply_areas.some((area) => area.series);
     electrificationResult = result;
     const synthetic = result.provenance.synthetic ? 'INVENTED TEST DATA. ' : '';
     const station = result.view === 'added_load' ? ''
         : ' Station load is modelled by the Illuminator project from its consumption, solar and wind models,'
-            + ' not measured, and includes grid losses. An area can be above its limit before any change.';
+            + ' not measured, and includes grid losses. An area can be above its limit before any change.'
+            + ' "At the edge" means that the result depends on the assumed power factor.';
     const limitSources = [...new Set(result.supply_areas.filter((area) => area.limit)
         .map((area) => area.limit.source))];
     const limits = limitSources.length ? ` Limits: ${escapeHtml(limitSources.join(', '))}.` : '';
-    electrificationElement('results').innerHTML = `
-        ${electrificationHeatMarkup(result)}
-        ${result.supply_areas.map((area) => electrificationAreaMarkup(area)).join('')}
-        <p class="electrification-note">${synthetic}Model year ${escapeHtml(result.provenance.load_year)}.
-            Added load is before grid losses.${station}${limits}</p>`;
-    electrificationElement('chart-select').innerHTML = electrificationChartChoices(result)
+    electrificationElement('summary').innerHTML = electrificationHeatMarkup(result);
+    electrificationElement('stations').innerHTML = result.supply_areas
+        .map((area) => electrificationAreaMarkup(area)).join('');
+    electrificationElement('sources').innerHTML = `${synthetic}Model year ${escapeHtml(result.provenance.load_year)}.
+        Added load is before grid losses.${station}${limits}`;
+    // Keep the chosen chart when only the numbers changed.
+    const choices = electrificationChartChoices(result);
+    const kind = earlierChoice?.split(':')[0];
+    const areaIndex = result.supply_areas.findIndex((area) => area.supply_area_id === earlierArea);
+    const keepHeat = kind === 'heat' && earlierHadSeries;
+    const wanted = keepHeat ? 'heat' : areaIndex >= 0 ? `${kind}:${areaIndex}` : null;
+    const select = electrificationElement('chart-select');
+    select.innerHTML = choices
         .map(({ value, label }) => `<option value="${value}">${escapeHtml(label)}</option>`).join('');
-    const firstSeries = result.supply_areas.findIndex((area) => area.series);
-    if (firstSeries >= 0) electrificationElement('chart-select').value = `daily:${firstSeries}`;
+    select.value = choices.some(({ value }) => value === wanted) ? wanted : choices[0].value;
     electrificationElement('output').hidden = false;
+    electrificationElement('output').dataset.state = 'current';
     renderElectrificationChart();
 }
 
 async function runElectrificationScenario() {
-    if (electrificationRunning) return;
-    let body;
+    clearTimeout(electrificationTimer);
+    const input = electrificationInput;
+    setElectrificationStatus('Calculating…', 'loading');
     try {
-        body = ElectrificationScenario.buildRequest(electrificationSelection, {
+        const body = ElectrificationScenario.buildRequest(electrificationSelection, {
             fraction: Number(electrificationElement('fraction').value) / 100,
             cop: Number(electrificationElement('cop').value),
             view: electrificationView
         });
-    } catch (error) {
-        setElectrificationStatus(error.message, 'error');
-        return;
-    }
-    resetElectrificationResult();
-    electrificationRunning = true;
-    electrificationElement('controls').disabled = true;
-    updateElectrificationControls();
-    setElectrificationStatus('Calculating…', 'loading');
-    try {
         const result = await ElectrificationScenario.run(fetch, body);
+        if (input !== electrificationInput) return;
         setElectrificationStatus();
         renderElectrificationResult(result);
     } catch (error) {
+        if (input !== electrificationInput) return;
+        hideElectrificationResult();
         setElectrificationStatus(error.message, 'error');
-    } finally {
-        electrificationRunning = false;
-        electrificationElement('controls').disabled = false;
-        updateElectrificationControls();
     }
+}
+
+function initializeElectrificationChartDialog() {
+    const dialog = electrificationElement('dialog');
+    const chart = electrificationElement('chart');
+    const home = chart.parentElement;
+    electrificationElement('enlarge').addEventListener('click', () => {
+        dialog.showModal();
+        electrificationElement('dialog-body').append(chart);
+        renderElectrificationChart();
+    });
+    electrificationElement('dialog-close').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+        home.append(chart);
+        renderElectrificationChart();
+    });
 }
 
 async function initializeElectrificationPanel(onSelectionChange) {
     electrificationChanged = onSelectionChange;
-    electrificationElement('add').addEventListener('click', addElectrificationPostcodes);
+    electrificationElement('form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        addElectrificationPostcodes();
+    });
+    electrificationElement('chips').addEventListener('click', (event) => {
+        const chip = event.target.closest('[data-postcode]');
+        if (chip) toggleElectrificationPostcode(chip.dataset.postcode);
+    });
     electrificationElement('clear').addEventListener('click', () => {
         electrificationSelection.clear();
-        resetElectrificationResult();
-        electrificationChanged();
+        electrificationSelectionChanged();
     });
-    electrificationElement('fraction').addEventListener('input', (event) => {
-        electrificationElement('fraction-value').textContent = `${event.target.value}%`;
-        resetElectrificationResult();
+    ['fraction', 'cop'].forEach((id) => {
+        electrificationElement(id).addEventListener('input', () => {
+            updateElectrificationLabels();
+            electrificationInputChanged();
+        });
     });
-    electrificationElement('cop').addEventListener('input', resetElectrificationResult);
-    electrificationElement('run').addEventListener('click', runElectrificationScenario);
+    // A browser can restore the sliders of an earlier visit, also after this script ran.
+    window.addEventListener('pageshow', updateElectrificationLabels);
+    updateElectrificationLabels();
+    electrificationElement('retry').addEventListener('click', runElectrificationScenario);
     electrificationElement('chart-select').addEventListener('change', renderElectrificationChart);
     document.querySelectorAll('[data-electrification-view]').forEach((button) => {
         button.addEventListener('click', () => {
             electrificationView = button.dataset.electrificationView;
-            const rerun = electrificationResult !== null;
-            resetElectrificationResult();
-            if (rerun) runElectrificationScenario();
+            electrificationInputChanged();
         });
     });
+    initializeElectrificationChartDialog();
     updateElectrificationControls();
     try {
         const metadata = await ElectrificationScenario.loadMetadata(fetch);
@@ -288,7 +404,13 @@ async function initializeElectrificationPanel(onSelectionChange) {
         console.warn('Electrification scenario metadata failed:', error);
     }
     if (!electrificationViews.length) {
+        updateElectrificationControls();
         setElectrificationStatus('This scenario is not available right now.', 'error');
+        return;
     }
-    updateElectrificationControls();
+    if (!electrificationViews.includes(electrificationView)) {
+        electrificationView = electrificationViews[electrificationViews.length - 1];
+    }
+    // Postcodes may have been picked while the metadata was loading.
+    electrificationInputChanged();
 }

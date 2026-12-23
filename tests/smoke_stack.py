@@ -1,7 +1,5 @@
 import argparse
-import csv
 import hashlib
-import io
 import json
 import ssl
 import sys
@@ -1689,7 +1687,7 @@ def check_consumption_layer(client: SmokeClient) -> None:
     )
 
 
-def check_dashboard_and_simulation(client: SmokeClient) -> None:
+def check_dashboard(client: SmokeClient) -> None:
     status, dashboard, _ = client.get("/dashboard/")
     require(status == 200, "Dashboard did not load")
     require(b"map-data.js" in dashboard, "Dashboard does not load its map data adapter")
@@ -1722,16 +1720,8 @@ def check_dashboard_and_simulation(client: SmokeClient) -> None:
         )
     require(b"scenario-panel" in dashboard, "Persistent scenario controls are missing")
     require(
-        b"transformer-profiles.js" in dashboard,
-        "Dashboard does not load its transformer-profile adapter",
-    )
-    require(
-        b"load-transformer-profiles-btn" in dashboard,
-        "Dashboard transformer-profile command is missing",
-    )
-    require(
-        b"transformer-profile-select" in dashboard,
-        "Dashboard transformer selector is missing",
+        b"electrification-panel.js" in dashboard,
+        "Dashboard does not load the electrification panel",
     )
 
     status, script, _ = client.get("/dashboard/map-data.js")
@@ -1752,21 +1742,6 @@ def check_dashboard_and_simulation(client: SmokeClient) -> None:
     for layer_id in HEAT_LAYERS:
         require(layer_id.encode() in script, f"Dashboard is not configured for {layer_id}")
     require(b"alkmaar_energy_map.geojson" in script, "Static fallback is missing")
-
-    status, profile_adapter, _ = client.get("/dashboard/transformer-profiles.js")
-    require(status == 200, "Transformer profile adapter did not load")
-    require(
-        b"/policy-api/transformer-profiles/pc6/" in profile_adapter,
-        "Consumption transformer-profile route is missing from the dashboard",
-    )
-    require(
-        b"/policy-api/transformer-profiles/pv/cbs-buurt/" in profile_adapter,
-        "PV transformer-profile route is missing from the dashboard",
-    )
-    require(
-        b"source_to_lv_mv" in profile_adapter and b"lv_mv_to_mv_hv" in profile_adapter,
-        "Dashboard transformer-profile stages are incomplete",
-    )
 
     status, heat_visualization, _ = client.get("/dashboard/heat-visualization.js")
     require(status == 200, "Heat visualization adapter did not load")
@@ -1888,28 +1863,6 @@ def check_dashboard_and_simulation(client: SmokeClient) -> None:
             f"{layer_id} registry GeoServer layer drift",
         )
 
-    simulation = client.get_json(
-        f"/policy-api/simulate/{FIXTURE}?electrification=0", timeout=300
-    )
-    require(simulation.get("status") == "success", "PC6 simulation failed")
-    status, csv_body, _ = client.get(simulation["url"], timeout=60)
-    require(status == 200, "Generated profile CSV was not served")
-    rows = list(csv.reader(io.StringIO(csv_body.decode("utf-8"))))
-    require(len(rows) > 100, "Generated profile CSV is unexpectedly short")
-    require(
-        rows[0]
-        == [
-            "timestamp",
-            "electrical_demand_gross_kwh",
-            "pv_generation_kwh",
-            "electrical_demand_net_kwh",
-            "heat_demand_kwh_th",
-            "hp_electricity_input_kwh",
-            "gas_input_kwh",
-        ],
-        "Generated profile CSV schema changed",
-    )
-
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -1962,7 +1915,7 @@ def main() -> int:
     check_consumption_layer(client)
     check_transformer_profile_orchestration(client, args.expected_grid_data_mode)
     check_pv_transformer_profile_orchestration(client, args.expected_grid_data_mode)
-    check_dashboard_and_simulation(client)
+    check_dashboard(client)
     print(
         "Integrated PC6, PV capacity and transformer profiles, Grid, Wind, "
         "Heat, EV, Consumption, and Congestion smoke test passed"

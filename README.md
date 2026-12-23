@@ -139,7 +139,7 @@ grey and dashed. A separate checkbox adds `rdp:grid_capacity_limits`, the EDSN
 capaciteitskaart: each PC6 is coloured by its voedingsgebied when withdrawal and
 injection share one, and its panel shows the transport capacity, queue and
 expected year solved per direction. Selecting a grid feature changes only the
-details panel, so the congestion scenario controls remain available.
+details tab, so the scenario keeps its postcodes and result.
 
 Grid is built from the retained 18 Aug 2026 Liander snapshot
 (`/data/sources/liander-north-holland-towns.gpkg` in `grid-model-data`):
@@ -208,8 +208,8 @@ Run the PC6, PV, Grid, Wind, Heat, and EV publication contracts and frontend lay
 ```shell
 python -m unittest discover -s tests -p "test_*.py"
 node --check policy-tool-frontend/script.js
-node --check policy-tool-frontend/transformer-profiles.js
-node --test tests/map-data.test.js tests/transformer-profiles.test.js
+node --check policy-tool-frontend/electrification-panel.js
+node --test tests/map-data.test.js tests/electrification-scenario.test.js
 ```
 
 With the stack running, execute the integrated smoke test:

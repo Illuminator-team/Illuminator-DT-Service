@@ -10,6 +10,10 @@ The current `policy-tool-backend` contains early residential-load, electrificati
 
 ## Current Starting Point
 
+> Update, December 2026: the old engine behind `GET /simulate/{pc6}`, its shared CSV volume and the dashboard
+> sliders are removed. The heating electrification scenario of `congestion-backend` replaces them. Text below
+> that mentions them describes the earlier situation.
+
 - `policy-tool-frontend` serves the dashboard at `/dashboard`.
 - `policy-tool-backend` serves the API at `/policy-api`.
 - The backend currently exposes `GET /simulate/{pc6}` and writes `pc6_profile_<PC6>.csv` into a shared processed-data volume.

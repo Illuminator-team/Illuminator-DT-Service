@@ -93,30 +93,63 @@ test('the page has every element the panel uses and loads the files in order', (
     assert.ok(ids.length > 10);
     ids.forEach((id) => assert.ok(html.includes(`id="electrification-${id}"`), id));
     scenario.VIEWS.forEach((view) => assert.ok(html.includes(`data-electrification-view="${view}"`)));
-    const order = ['electrification-scenario.js', 'electrification-panel.js', '"script.js"']
+    const order = ['electrification-scenario.js', 'electrification-panel.js', '"script.js']
         .map((name) => html.indexOf(name));
     assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2]);
 });
 
-test('a map click during a calculation does not change the selection', () => {
+function panelContext(run) {
     const source = fs.readFileSync(
         path.join(__dirname, '../policy-tool-frontend/electrification-panel.js'), 'utf8'
     );
     const elements = {};
+    const timers = [];
     const context = vm.createContext({
-        ElectrificationScenario: scenario,
+        ElectrificationScenario: { ...scenario, run },
+        fetch: null,
+        escapeHtml: String,
+        setTimeout: (action) => timers.push(action),
+        clearTimeout: () => { timers.length = 0; },
         document: {
-            getElementById: (id) => (elements[id] ??= { dataset: {} }),
+            getElementById: (id) => (elements[id] ??= { dataset: {}, value: '3' }),
             querySelectorAll: () => []
         }
     });
     vm.runInContext(source, context);
-    const evaluate = (code) => vm.runInContext(code, context);
-    evaluate("toggleElectrificationPostcode('1811AB'); electrificationRunning = true;");
-    evaluate("toggleElectrificationPostcode('1811AC'); toggleElectrificationPostcode('1811AB');");
-    assert.equal(evaluate("[...electrificationSelection].join()"), '1811AB');
-    evaluate("electrificationRunning = false; toggleElectrificationPostcode('1811AC');");
+    return { elements, timers, evaluate: (code) => vm.runInContext(code, context) };
+}
+
+test('quick clicks give one calculation, for the last selection', () => {
+    const { timers, evaluate } = panelContext();
+    evaluate("electrificationViews = ['added_load'];");
+    evaluate("toggleElectrificationPostcode('1811AB'); toggleElectrificationPostcode('1811 ac');");
+    assert.equal(timers.length, 1);
     assert.equal(evaluate("[...electrificationSelection].join()"), '1811AB,1811AC');
+    evaluate("toggleElectrificationPostcode('1811AB'); toggleElectrificationPostcode('1811AC');");
+    assert.equal(timers.length, 0, 'nothing to calculate without postcodes');
+});
+
+test('an answer for an earlier selection is dropped', async () => {
+    const answers = [];
+    const { evaluate } = panelContext(() => new Promise((resolve) => answers.push(resolve)));
+    evaluate("electrificationViews = ['added_load']; electrificationView = 'added_load';");
+    evaluate("shown = []; renderElectrificationResult = (result) => shown.push(result);");
+    evaluate("toggleElectrificationPostcode('1811AB');");
+    const first = evaluate('runElectrificationScenario()');
+    evaluate("toggleElectrificationPostcode('1811AC');");
+    const second = evaluate('runElectrificationScenario()');
+    answers[1]('new');
+    answers[0]('old');
+    await Promise.all([first, second]);
+    assert.equal(evaluate('shown.join()'), 'new');
+});
+
+test('the limit badge depends on both power factors', () => {
+    const area = (...hours) => ({ congestion: hours.map((value) => ({ after: { hours: value } })) });
+    assert.equal(scenario.limitState(area(0, 0)), 'within');
+    assert.equal(scenario.limitState(area(0, 5)), 'depends');
+    assert.equal(scenario.limitState(area(2, 5)), 'above');
+    assert.equal(scenario.limitState({ congestion: null }), null);
 });
 
 test('the map script checks for the panel before every use', () => {
