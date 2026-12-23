@@ -1670,7 +1670,7 @@ function updateHeatSidePanel(layerId, prop) {
     const rows = config.fields.map(([field, label, unit]) => `
         <div class="data-group">
             <div class="data-label">${escapeHtml(label)}</div>
-            <div class="data-value compact-value">${escapeHtml(formatHeatValue(prop[field], unit))}</div>
+            <div class="data-value compact-value">${escapeHtml(formatHeatValue(field === 'reference_year' && prop[field] ? String(prop[field]) : prop[field], unit))}</div>
         </div>
     `).join('');
     const evidenceStatus = String(prop.evidence_status || 'Not available').replaceAll('_', ' ');
