@@ -41,7 +41,14 @@
         return VIEWS.slice(0, last + 1);
     }
 
-    function buildRequest(postcodes, { fraction, cop, view, region = null }) {
+    // The winters of the server, the coldest choice first; empty for a server before 0.9.0.
+    function allowedWinters(metadata, region = null) {
+        const all = metadata?.electrification_scenario;
+        const winters = (region ? all?.regions?.[region] : all)?.winters ?? [];
+        return [...winters].reverse().map(({ winter_id: id, weather_year: year }) => ({ id, year }));
+    }
+
+    function buildRequest(postcodes, { fraction, cop, view, region = null, winter = null }) {
         const selected = [...new Set([...postcodes].map(normalizePostcode))].sort();
         if (!selected.length) throw new Error('Select at least one postcode.');
         if (selected.length > MAX_POSTCODES) {
@@ -51,7 +58,8 @@
         if (!(cop >= 1 && cop <= 6)) throw new Error('The COP must be between 1 and 6.');
         if (!VIEWS.includes(view)) throw new Error('Unknown view.');
         return {
-            postcodes: selected, electrified_fraction: fraction, cop, view, ...(region ? { region } : {})
+            postcodes: selected, electrified_fraction: fraction, cop, view, ...(region ? { region } : {}),
+            ...(winter ? { winter } : {})
         };
     }
 
@@ -100,12 +108,19 @@
             + ` and ${count === 1 ? 'counts' : 'count'} as zero.`;
     }
 
-    // Compares the load after the change with the limit, for every power factor in the answer.
-    function limitState(area) {
+    // Compares the load after the change with the limit, for every power factor in the answer. A cold spell can also
+    // fall on the busiest days of the station; 'can' means that the load is only above the limit then, and in no winter
+    // on its own dates.
+    function limitState(area, winterId = null) {
         if (!area.congestion?.length) return null;
-        const above = area.congestion.filter((item) => item.after.hours > 0).length;
-        if (!above) return 'within';
-        return above === area.congestion.length ? 'above' : 'depends';
+        const state = (above) => (!above.includes(true) ? 'within' : above.includes(false) ? 'depends' : 'above');
+        const onItsDates = state(area.congestion.map((item) => item.after.hours > 0));
+        const overload = area.winters?.find((winter) => winter.winter_id === winterId)?.busiest_days?.max_overload_mw;
+        if (!overload) return onItsDates;
+        const upper = state(overload.map((mw) => mw > 0));
+        const aboveAnyway = onItsDates === 'above'
+            || area.winters.some(({ after }) => after?.length && after.every(({ hours }) => hours > 0));
+        return upper === 'above' && !aboveAnyway ? 'can' : upper;
     }
 
     // Local calendar days as UTC midnights, so a chart never shifts at a clock change.
@@ -140,7 +155,7 @@
     );
 
     return {
-        VIEWS, normalizePostcode, parsePostcodes, allowedViews, buildRequest, errorMessage,
+        VIEWS, normalizePostcode, parsePostcodes, allowedViews, allowedWinters, buildRequest, errorMessage,
         excludedSummary, roundedHours, loadWaitingList, noGasSummary, limitState, dailyPoints, quarterPoints, loadMetadata, run
     };
 }));

@@ -6,7 +6,7 @@
     <title>Alkmaar Urban Energy Analytics</title>
     
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="style.css?v=8ee1843e" />
+    <link rel="stylesheet" href="style.css?v=df335605" />
 </head>
 <body>
 
@@ -223,10 +223,15 @@
             </div>
             <input type="range" autocomplete="off" class="side-slider" id="electrification-fraction" min="0" max="100" value="50">
             <div class="slider-header">
-                <label for="electrification-cop" title="Heat delivered per unit of electricity, averaged over the season">Heat pump efficiency (COP)</label>
+                <label for="electrification-cop" title="Heat delivered per unit of electricity, averaged over the year 2023">Heat pump efficiency (average COP)</label>
                 <output id="electrification-cop-value" for="electrification-cop">3,0</output>
             </div>
             <input type="range" autocomplete="off" class="side-slider" id="electrification-cop" min="1" max="6" step="0.1" value="3">
+            <div id="electrification-winter-choice" hidden>
+                <div class="slider-header"><span id="electrification-winter-label">Winter</span></div>
+                <div id="electrification-winters" class="segmented" role="group" aria-labelledby="electrification-winter-label"></div>
+                <p class="hint">The efficiency is the average in 2023. In colder weather the same heat pumps are less efficient.</p>
+            </div>
         </div>
 
         <div class="segmented" role="group" aria-label="View">
@@ -255,6 +260,7 @@
                 <div>
                     <div id="electrification-chart" class="tool-chart"><canvas id="electrification-canvas" role="img" aria-label="Chart of the scenario; the figures are in the tables"></canvas></div>
                 </div>
+                <p id="electrification-chart-note" class="electrification-note"></p>
             </div>
             <div id="electrification-stations"></div>
             <p id="electrification-sources" class="electrification-note"></p>
@@ -296,9 +302,9 @@
     <script src="energy-profiles-panel.js?v=5b39d2a1"></script>
     <script src="large-users.js?v=654baeed"></script>
     <script src="large-users-panel.js?v=3f7dc795"></script>
-    <script src="electrification-scenario.js?v=f1baba4c"></script>
-    <script src="electrification-panel.js?v=5fd751f1"></script>
-    <script src="script.js?v=30469620"></script>
+    <script src="electrification-scenario.js?v=a19cf564"></script>
+    <script src="electrification-panel.js?v=81dbc00d"></script>
+    <script src="script.js?v=233bd4bf"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0"></script>
 </body>

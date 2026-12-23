@@ -295,9 +295,10 @@ a { color: var(--accent); }
 .peak-title span { float: right; color: var(--ink); }
 .peak { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 10px; margin-top: 6px; font-size: 12px; }
 .peak-track { position: relative; height: 10px; border-radius: 4px; background: #eceef4; }
-.peak-track i { display: block; height: 100%; border-radius: 0 4px 4px 0; transition: width 0.3s; }
+.peak-track i { position: absolute; left: 0; display: block; height: 100%; border-radius: 0 4px 4px 0; transition: width 0.3s; }
 .peak-track i[data-kind="before"] { background: var(--before); }
 .peak-track i[data-kind="after"] { background: var(--after); }
+.peak-track i[data-range] { opacity: 0.4; }
 .peak-track b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); }
 .station-hours { display: flex; justify-content: space-between; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
 .more { margin: 8px 0; }
@@ -310,6 +311,10 @@ a { color: var(--accent); }
 .electrification-warning { margin: 8px 0; padding: 8px 10px; border-left: 3px solid #d98a00; background: #fff6e0; color: var(--ink); font-size: 12px; line-height: 1.4; }
 .electrification-table { width: 100%; margin: 8px 0; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
 .electrification-table th, .electrification-table td { padding: 5px 0 5px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+.winters thead th { color: var(--ink-soft); font-weight: 500; }
+.winters thead th[data-chosen] { color: var(--ink); font-weight: 700; }
+#electrification-winter-choice { margin-top: 10px; }
+#electrification-winter-choice .segmented { margin-top: 6px; }
 .electrification-table th:first-child { padding-left: 0; text-align: left; font-weight: 500; }
 
 /* Map layer controls, legends and feature details */
