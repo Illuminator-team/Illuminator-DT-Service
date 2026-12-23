@@ -135,6 +135,7 @@ function electrificationHeatMarkup(result) {
     const heat = result.heat;
     const saved = heat.gas_use_m3_before - heat.gas_use_m3_after;
     const excluded = ElectrificationScenario.excludedSummary(result.excluded);
+    const noGas = ElectrificationScenario.noGasSummary(result.flagged, result.postcodes_selected);
     return `
         <div class="tiles">
             <div class="tile"><span>Gas saved</span>
@@ -142,6 +143,7 @@ function electrificationHeatMarkup(result) {
             <div class="tile"><span>Added electricity</span>
                 <strong>${electrificationNumber(heat.added_electricity_kwh / 1000)}</strong><small>MWh per year</small></div>
         </div>
+        ${noGas ? `<p class="electrification-warning">${escapeHtml(noGas)} ${escapeHtml(electrificationRegion.noGasNote || '')}</p>` : ''}
         <details class="more"><summary>Before and after</summary>
             <table class="electrification-table">
                 <thead><tr><th>Per year</th><th>Before</th><th>After</th></tr></thead>

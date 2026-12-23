@@ -70,6 +70,15 @@
         return [...counts].map(([reason, count]) => `${count}: ${REASONS[reason] || reason}`);
     }
 
+    // Postcodes in the totals that count as zero because the data has no gas connection for them.
+    function noGasSummary(flagged, selected) {
+        const count = (flagged || []).filter(({ flags }) => flags.includes('no_gas_connections')).length;
+        if (!count) return '';
+        if (selected === 1) return 'This postcode has no gas connection in the data and counts as zero.';
+        return `${count} of the ${selected} selected postcodes ${count === 1 ? 'has' : 'have'} no gas connection in the data`
+            + ` and ${count === 1 ? 'counts' : 'count'} as zero.`;
+    }
+
     // Compares the load after the change with the limit, for every power factor in the answer.
     function limitState(area) {
         if (!area.congestion?.length) return null;
@@ -111,6 +120,6 @@
 
     return {
         VIEWS, normalizePostcode, parsePostcodes, allowedViews, buildRequest, errorMessage,
-        excludedSummary, limitState, dailyPoints, quarterPoints, loadMetadata, run
+        excludedSummary, noGasSummary, limitState, dailyPoints, quarterPoints, loadMetadata, run
     };
 }));
