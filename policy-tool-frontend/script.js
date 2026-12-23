@@ -32,6 +32,9 @@ const heatMapLayers = {};
 const heatFeatureCollections = {};
 let heatHasFit = false;
 let currentMetric = 'gas';
+let heatingMethodLayer = null;
+let heatingMethodLoading = false;
+let heatingMethodFailed = false;
 let pc6LayerSource = 'loading';
 let pvLayerSource = 'loading';
 const gridLayerSources = {
@@ -57,7 +60,8 @@ const HEAT_LAYER_UI = {
         geometry: 'area',
         fields: [
             ['area_name', 'Area', ''],
-            ['reported_connected_share_pct', 'Reported connected share', '%'],
+            ['reported_connected_share_pct', 'Homes with district heating, CBS', '%'],
+            ['reference_year', 'Year of the CBS share (provisional)', ''],
             ['connected_dwellings_estimate', 'Connected dwellings estimate', ''],
             ['heat_demand_estimate_gj_per_year', 'Estimated heat demand', ' GJ/year']
         ]
@@ -376,6 +380,8 @@ function renderLayerStatus(source, fallbackReason = null) {
         ? 'Live GeoServer WFS'
         : source === 'partial'
             ? 'Some sublayers unavailable'
+            : source === 'published_file'
+                ? (currentMetric === 'heating_method' ? 'Provisional figures, 2025' : 'Published figures')
             : source === 'static_geojson'
                 ? 'Static fallback active'
                 : source === 'failed'
@@ -451,6 +457,7 @@ function refreshLayerStatus() {
         ev_chargers: evChargersLayerSource,
         consumption_areas: consumptionAreasLayerSource,
         public_wind_turbines: windTurbinesLayerSource,
+        heating_method: heatingMethodLayer ? 'published_file' : heatingMethodFailed ? 'failed' : 'loading',
         heat_network: getHeatNetworkSource(),
         ...heatLayerSources
     };
@@ -471,6 +478,10 @@ function updateLayerQualitySummary() {
         : isEv ? 'Datacompleetheid 0-2/3'
             : isConsumption ? 'Datacompleetheid 1-2/3'
             : isPvCapacity ? 'Datacompleetheid 1-2/3' : 'Datacompleetheid 2/3';
+    // Nobody assessed the published neighbourhood files.
+    const isAssessed = currentMetric !== 'heating_method';
+    if (!isAssessed) label.textContent = 'Datacompleetheid niet beoordeeld';
+    meter.style.display = isAssessed ? '' : 'none';
     meter.title = (isPvCapacity || isGrid || isWind || isHeat || isEv || isConsumption)
         ? 'Feature-level confidence varies across this layer'
         : 'Layer-level confidence';
@@ -625,7 +636,8 @@ function setActiveMapLayer(fitActive = false) {
         pv_capacity: pvLayer,
         ev_chargers: evChargersLayer,
         consumption_areas: consumptionAreasLayer,
-        public_wind_turbines: windTurbinesLayer
+        public_wind_turbines: windTurbinesLayer,
+        heating_method: heatingMethodLayer
     };
     const activeLayerName = ['gas', 'elec'].includes(currentMetric) ? 'pc6' : currentMetric;
     Object.entries(independentLayers).forEach(([layerName, layer]) => {
@@ -650,6 +662,68 @@ function setActiveMapLayer(fitActive = false) {
     refreshLayerStatus();
     updateLayerQualitySummary();
     updateLegend();
+}
+
+function heatingMethodStyle(feature) {
+    const method = HeatingMethod.mainMethod(feature.properties);
+    return {
+        fillColor: method ? method.color : HeatingMethod.NO_DATA_COLOR,
+        weight: 1, color: '#fff', opacity: 1, fillOpacity: method ? 0.72 : 0.45
+    };
+}
+
+// Loaded when the layer is first chosen.
+async function ensureHeatingMethodLayer() {
+    if (heatingMethodLayer || heatingMethodLoading) return;
+    heatingMethodLoading = true;
+    heatingMethodFailed = false;
+    try {
+        const response = await fetch(region.heating);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        heatingMethodLayer = L.geoJSON(await response.json(), {
+            style: heatingMethodStyle,
+            onEachFeature: (feature, layer) => {
+                layer.bindTooltip(escapeHtml(feature.properties.buurt_name), { sticky: true });
+                layer.on({
+                    mouseover: (e) => e.target.setStyle({ weight: 2, color: '#2f3640' }),
+                    mouseout: (e) => heatingMethodLayer.resetStyle(e.target),
+                    click: () => updateHeatingMethodSidePanel(feature.properties)
+                });
+            }
+        });
+    } catch (e) {
+        console.error('Heating method data load failed:', e);
+        heatingMethodFailed = true;
+    } finally {
+        heatingMethodLoading = false;
+    }
+    if (currentMetric === 'heating_method') setActiveMapLayer();
+}
+
+function updateHeatingMethodSidePanel(prop) {
+    const rows = [...HeatingMethod.METHODS, { id: 'unknown', label: 'Unknown', color: HeatingMethod.NO_DATA_COLOR }];
+    openFeaturePanel().innerHTML = `
+        <div class="pc6-header">${escapeHtml(prop.buurt_name)}</div>
+        <div class="feature-identifier">${escapeHtml(prop.buurt_code)}</div>
+        <div class="column-header">Homes by main heating (2025, provisional)</div>
+        ${rows.map(({ id, label, color }) => `
+        <div class="data-group">
+            <div class="data-label"><i class="method-swatch" style="background:${color}"></i>${escapeHtml(label)}</div>
+            <div class="data-value">${HeatingMethod.formatShare(prop[id])}</div>
+        </div>`).join('')}
+        <div class="pv-provenance">
+            <strong>METHODOLOGY</strong><br>
+            CBS derives the heating from energy deliveries, energy labels, subsidies and heat deliveries, so it is an
+            estimate. Shares are rounded. CBS does not publish neighbourhoods with fewer than 100 homes or less than
+            3% district heating. The figures of 2025 are provisional. "Mainly electric" and "District heating" include
+            homes that still use some gas, for example with a hybrid heat pump or for cooking.<br>
+            ${region.layers ? '' : `The layer "Heat network evidence" shows the share of 2024. CBS used a better source for
+            2025, so a difference is not only growth and the two years cannot be compared directly.<br>`}
+            Source: <a href="https://www.cbs.nl/nl-nl/maatwerk/2026/30/hoofdverwarmingsinstallaties-woningen-2025"
+            target="_blank" rel="noopener">CBS, main heating installations of homes, 2025</a>,
+            adapted (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>).
+        </div>
+    `;
 }
 
 function createHeatMapLayer(layerId, featureCollection) {
@@ -1009,6 +1083,12 @@ function updateLegend() {
 
     legend.onAdd = function () {
         const div = L.DomUtil.create('div', 'info legend');
+        if (currentMetric === 'heating_method') {
+            div.innerHTML = '<div class="legend-title">LARGEST GROUP OF HOMES BY HEATING</div>'
+                + [...HeatingMethod.METHODS, { label: 'Not available', color: HeatingMethod.NO_DATA_COLOR }]
+                    .map(({ label, color }) => `<i style="background:${color}"></i> ${label}<br>`).join('');
+            return div;
+        }
         if (currentMetric === 'grid_network') {
             div.innerHTML = '<div class="legend-title">ELECTRICITY GRID</div>';
             const entries = [
@@ -1053,7 +1133,7 @@ function updateLegend() {
             const selected = new Set(selectedHeatViewIds());
             div.innerHTML = '<div class="legend-title">HEAT EVIDENCE</div>';
             if (selected.has('reported_neighbourhood_heat_consumers')) {
-                div.innerHTML += '<i class="heat-gradient"></i> Neighbourhood connected share (0-100%)<br>';
+                div.innerHTML += '<i class="heat-gradient"></i> Homes with district heating, CBS 2024 (0-100%)<br>';
             }
             if (selected.has('allocated_pc6_heat_consumers')) {
                 div.innerHTML += '<i style="background:#084594"></i> Strong allocated PC6 evidence<br>';
@@ -1107,6 +1187,8 @@ function updateLegend() {
             const color = isPvCapacity ? getPvColor(g + 1) : getColor(g + 1, currentMetric);
             div.innerHTML += `<i style="background:${color}"></i> ${g}${grades[i+1] ? '&ndash;'+grades[i+1] : '+'}<br>`;
         });
+        const missing = !isPvCapacity && pc6Layer?.getLayers().some((l) => pc6Value(l.feature.properties) === null);
+        if (missing) div.innerHTML += '<i style="background:#c3c8d2"></i> Not available<br>';
         return div;
     };
     legend.addTo(map);
@@ -1588,7 +1670,7 @@ function updateHeatSidePanel(layerId, prop) {
     const rows = config.fields.map(([field, label, unit]) => `
         <div class="data-group">
             <div class="data-label">${escapeHtml(label)}</div>
-            <div class="data-value compact-value">${escapeHtml(formatHeatValue(prop[field], unit))}</div>
+            <div class="data-value compact-value">${escapeHtml(formatHeatValue(field === 'reference_year' && prop[field] ? String(prop[field]) : prop[field], unit))}</div>
         </div>
     `).join('');
     const evidenceStatus = String(prop.evidence_status || 'Not available').replaceAll('_', ' ');
@@ -1601,6 +1683,9 @@ function updateHeatSidePanel(layerId, prop) {
         ${qualityMarkup(prop)}
         <div class="pv-provenance">
             <strong>HEAT-NET-MAP EVIDENCE</strong><br>
+            ${layerId === 'reported_neighbourhood_heat_consumers' ? `The layer "Current heating of homes" shows 2025.
+            CBS used a better source for that year, so a difference is not only growth and the two years cannot be
+            compared directly.<br>` : ''}
             Evidence: ${escapeHtml(evidenceStatus)}<br>
             Snapshot: ${escapeHtml(prop.model_snapshot_id || 'Unknown')}<br>
             <a href="/models/heat/metadata" target="_blank" rel="noopener">Model metadata</a>
@@ -1618,6 +1703,7 @@ document.querySelectorAll('input[name="layer"]').forEach(radio => {
         currentMetric = e.target.value;
         setActiveMapLayer(true);
         if (currentMetric === 'grid_network') showGridCapacityWhenLoaded();
+        if (currentMetric === 'heating_method') ensureHeatingMethodLayer();
     });
 });
 

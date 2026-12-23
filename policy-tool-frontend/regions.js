@@ -8,7 +8,8 @@
     // The address of the page names the region: /dashboard/ or /Delft/. Traefik serves both from this folder.
     const REGIONS = Object.freeze({
         alkmaar: Object.freeze({
-            id: 'alkmaar', title: 'Alkmaar', path: '/dashboard/', center: [52.632, 4.753], example: '1811AB, 1811AC'
+            id: 'alkmaar', title: 'Alkmaar', path: '/dashboard/', center: [52.632, 4.753], example: '1811AB, 1811AC',
+            heating: 'data/alkmaar_heating.geojson'
         }),
         delft: Object.freeze({
             id: 'delft',
@@ -17,7 +18,8 @@
             center: [51.99, 4.357],
             example: '2624AA, 2625AB',
             // The map layers and the scenario data that exist for this region.
-            layers: Object.freeze(['gas', 'elec']),
+            layers: Object.freeze(['gas', 'elec', 'heating_method']),
+            heating: 'data/delft_heating.geojson',
             scenarioRegion: 'delft',
             pc6Year: 2024,
             energyYear: '1 January 2026',
@@ -30,9 +32,11 @@
             note: 'Sources: Stedin open data (1 January 2026, CC BY 4.0), BAG, CBS, capacity map of Netbeheer Nederland.',
             // Questions about the data that are still open; shown above the results.
             openPoints: Object.freeze([
-                'Voorhof: gas of homes is about 50% below CBS (2024). Shared boilers in flats? Largest gaps: Roland'
+                'Voorhof: gas of homes is about 50% below CBS (2024). According to CBS, 38% of'
+                    + ' the homes have a shared gas boiler (2025), which is missing here. Largest gaps: Roland'
                     + ' Holstbuurt, Aart van der Leeuwbuurt and Mythologiebuurt.',
-                'Buitenhof: gas of homes is about 37% below CBS (2024). Shared boilers in flats? Largest gaps:'
+                'Buitenhof: gas of homes is about 37% below CBS (2024). According to CBS, 48% of'
+                    + ' the homes have a shared gas boiler (2025), which is missing here. Largest gaps:'
                     + ' Buitenhof-Noord, Gillisbuurt, Vrijheidsbuurt and Het Rode Dorp.',
                 'Until this is solved, the added load is too low there. The source only has small connections; a'
                     + ' shared boiler usually has a large one.',

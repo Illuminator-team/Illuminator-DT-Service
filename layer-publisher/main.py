@@ -594,6 +594,7 @@ def sync_pc6_records(
 def publish_pc6_source(source_path: Path, config: dict[str, Any]) -> None:
     records = load_pc6_records(source_path, config)
     stats = sync_pc6_records(records, config["table"], nullable_fields(config))
+    grant_reader_tables()  # a new table must be readable before GeoServer publishes it
     ensure_feature_type(config["geoserver_layer"], config["title"], config["source"]["crs"])
     LOGGER.info(
         "PC6 layer %s synchronized: total=%s changed=%s deleted=%s",
