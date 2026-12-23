@@ -483,6 +483,15 @@ function allGridLayers() {
     ].filter(Boolean);
 }
 
+// The capaciteitskaart is on by default, but only loaded when the grid layer is opened.
+async function showGridCapacityWhenLoaded() {
+    if (gridCapacityLayer || !gridControlChecked('grid-capacity-areas')) return;
+    await ensureGridCapacityLayer();
+    if (currentMetric !== 'grid_network') return;
+    applyGridVisibility(true);
+    updateLegend();
+}
+
 function selectedGridLayers() {
     const layers = [];
     if (gridControlChecked('grid-capacity-areas') && gridCapacityLayer) layers.push(gridCapacityLayer);
@@ -1594,6 +1603,7 @@ document.querySelectorAll('input[name="layer"]').forEach(radio => {
     radio.addEventListener('change', (e) => {
         currentMetric = e.target.value;
         setActiveMapLayer(true);
+        if (currentMetric === 'grid_network') showGridCapacityWhenLoaded();
     });
 });
 

@@ -128,6 +128,18 @@ test('the old scenario sliders and transformer profiles are gone', () => {
     assert.doesNotMatch(page, /input-gas|input-pv|run-sim-btn|simulat|policy-api|transformer-?profile/i);
 });
 
+test('the grid layer starts with only the supply areas and the MV/HV transformers', () => {
+    const html = fs.readFileSync(
+        path.join(__dirname, '..', 'policy-tool-frontend', 'index.html'), 'utf8'
+    );
+    const controls = [...html.matchAll(/<input type="checkbox" id="(grid-[a-z-]+)"([^>]*)>/g)];
+    assert.equal(controls.length, 8);
+    assert.deepEqual(
+        controls.filter(([, , rest]) => / checked/.test(rest)).map(([, id]) => id),
+        ['grid-capacity-areas', 'grid-mv-hv-transformers']
+    );
+});
+
 test('every local file is linked with the hash of its content, so a browser never mixes versions', () => {
     const folder = path.join(__dirname, '..', 'policy-tool-frontend');
     const html = fs.readFileSync(path.join(folder, 'index.html'), 'utf8');
