@@ -195,6 +195,14 @@ test('a selection without gas data gives a message with the postcodes, not tiles
     assert.doesNotMatch(markup, /class="tile"/);
 });
 
+test('a card never stays silent about a waiting list that is not in the data', () => {
+    const { evaluate } = panelContext();
+    assert.match(evaluate('electrificationWaitingMarkup(null)'), /not in our data/);
+    assert.match(evaluate('electrificationWaitingMarkup({ mw: null })'), /not in our data/);
+    assert.match(evaluate('electrificationWaitingMarkup({ mw: 0 })'), /0 MW/);
+    assert.match(evaluate("electrificationWaitingMarkup({ mw: 5.2, requests: 15, year: '2026' })"), /5,2 MW, 15 requests/);
+});
+
 test('the limit badge depends on both power factors', () => {
     const area = (...hours) => ({ congestion: hours.map((value) => ({ after: { hours: value } })) });
     assert.equal(scenario.limitState(area(0, 0)), 'within');

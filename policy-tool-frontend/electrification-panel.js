@@ -223,7 +223,8 @@ function electrificationCongestionMarkup(area) {
 
 function electrificationAreaMarkup(area) {
     const share = area.added_peak_pct_of_limit === null
-        ? '' : `<small>${electrificationNumber(area.added_peak_pct_of_limit, 2)}% of the capacity</small>`;
+        ? '' : `<small>${area.added_peak_pct_of_limit > 0 && area.added_peak_pct_of_limit < 1 ? 'less than 1'
+            : electrificationNumber(area.added_peak_pct_of_limit)}% of the capacity</small>`;
     const limit = area.limit
         ? `Published capacity ${electrificationNumber(area.limit.value, 1)} MW at power factor 1 (${escapeHtml(area.limit.year)})`
         : 'Capacity not published';
@@ -250,7 +251,11 @@ function electrificationAreaMarkup(area) {
 
 const electrificationWaitingLists = new Map();
 function electrificationWaitingMarkup(list) {
-    if (!list || !(list.mw > 0)) return '';
+    // Silence would read as "no waiting list".
+    if (list?.mw == null) {
+        return `<p class="electrification-note">The waiting list of this station is not in our data. There can be one.</p>`;
+    }
+    if (list.mw === 0) return '<p class="electrification-note">Waiting list for more electricity use: 0 MW.</p>';
     return `<p class="electrification-warning">Waiting list for more electricity use:
         ${electrificationNumber(list.mw, 1)} MW, ${electrificationNumber(list.requests)} requests (${escapeHtml(list.year)}).
         Expected to be solved in ${escapeHtml(list.solved || 'an unknown year')} by the grid operator and
