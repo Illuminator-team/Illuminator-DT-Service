@@ -27,6 +27,9 @@ let gridHasFit = false;
 let windTurbinesLayer;
 let evChargersLayer;
 let consumptionAreasLayer;
+// The model has one figure for the companies of this whole district.
+const GRAFT_DE_RIJP = 'WK036110';
+let graftCompaniesKwh = null;
 const heatMapLayers = {};
 const heatFeatureCollections = {};
 let heatHasFit = false;
@@ -63,22 +66,22 @@ const HEAT_LAYER_UI = {
             ['area_name', 'Area', ''],
             ['reported_connected_share_pct', 'Homes with district heating, CBS', '%'],
             ['reference_year', 'Year of the CBS share (provisional)', ''],
-            ['connected_dwellings_estimate', 'Connected dwellings estimate', ''],
+            ['connected_dwellings_estimate', 'Connected homes (estimate)', ''],
             ['heat_demand_estimate_gj_per_year', 'Estimated heat demand', ' GJ/year']
         ]
     },
     inferred_pc6_heat_consumers: {
-        title: 'Inferred PC6 heat consumers',
+        title: 'District heating, estimate per postcode',
         geometry: 'area',
         fields: [
-            ['postcode6', 'PC6', ''],
-            ['allocated_connected_dwellings_est', 'Allocated dwellings', ''],
+            ['postcode6', 'Postcode', ''],
+            ['allocated_connected_dwellings_est', 'Homes with district heating (estimate)', ''],
             ['heat_demand_gj_year_est', 'Estimated heat demand', ' GJ/year'],
-            ['liander_crosscheck_status', 'Liander cross-check', '']
+            ['liander_crosscheck_status', 'Check with gas connections (Liander 2023)', '']
         ]
     },
     registered_heat_network_developments: {
-        title: 'Registered heat-network development',
+        title: 'Heat network in development',
         geometry: 'area',
         fields: [
             ['development_name', 'Development', ''],
@@ -88,7 +91,7 @@ const HEAT_LAYER_UI = {
         ]
     },
     documented_actual_heat_sources: {
-        title: 'Documented actual heat source',
+        title: 'Heat source in use',
         geometry: 'point',
         fields: [
             ['source_name', 'Source', ''],
@@ -97,7 +100,7 @@ const HEAT_LAYER_UI = {
         ]
     },
     documented_large_heat_consumers: {
-        title: 'Documented large heat consumer',
+        title: 'Large heat user',
         geometry: 'point',
         fields: [
             ['consumer_name', 'Consumer', ''],
@@ -106,16 +109,65 @@ const HEAT_LAYER_UI = {
         ]
     },
     potential_heat_sources: {
-        title: 'Potential heat source',
+        title: 'Possible heat source',
         geometry: 'point',
         fields: [
             ['source_name', 'Source', ''],
             ['source_type', 'Type', ''],
-            ['potential_thermal_capacity_mw', 'Potential capacity', ' MWth'],
+            ['potential_thermal_capacity_mw', 'Capacity, rough estimate', ' MWth'],
             ['temperature_c', 'Temperature', ' °C']
         ]
     }
 };
+
+// What a reader must know per heat layer, and plain words for the codes of the model.
+const HEAT_LAYER_NOTES = Object.freeze({
+    reported_neighbourhood_heat_consumers: `The layer "Current heating of homes" shows 2025. CBS used a better source for
+        that year, so a difference is not only growth and the two years cannot be compared directly.`,
+    inferred_pc6_heat_consumers: `The number of homes per neighbourhood comes from CBS (2024). The model spreads them over the
+        postcodes, first to postcodes with little gas use (CBS 2023). It is an estimate, not a register of connections.`,
+    documented_actual_heat_sources: 'Collected by hand from pages of HVC, mostly about 2024. Not a complete list of heat sources.',
+    documented_large_heat_consumers: 'Examples, collected by hand from pages of HVC, mostly about 2024. Not a complete list.',
+    potential_heat_sources: `Rough estimate of RVO and PBL. Most capacities are standard values per type of company, not
+        measured, and the heat may not be available. For some locations the source does not know the name ("Onbekend").`
+});
+const HEAT_WORDS = Object.freeze({
+    conflicts_active_gas_connections: 'Doubtful: there are still active gas connections',
+    supports_low_active_gas: 'Fits: few active gas connections',
+    supports_no_liander_gas_row: 'Fits: no gas connections in the data',
+    inconclusive_privacy_aggregation: 'Not clear: only published for several postcodes together',
+    inconclusive_mixed_active_gas: 'Not clear: some homes still have an active gas connection',
+    inconclusive_electricity_count_mismatch: 'Not clear: the numbers of connections and homes do not match',
+    model_allocation_fallback_without_pc6_signal: 'Placed here without evidence in the postcode itself',
+    model_inference_corroborated_by_exact_pc6_counts: 'Low gas use, and the gas connections fit',
+    model_inference_liander_privacy_crosscheck_inconclusive: 'Low gas use, the gas connections are not clear',
+    model_inference_conflicts_with_exact_pc6_counts: 'Low gas use, but there are active gas connections',
+    model_inference_inconclusive: 'Low gas use, the gas connections are not clear',
+    model_exclusion_possible_electric_heating: 'Low gas and high electricity use: possibly electric heating',
+    unallocated_pc6_candidate: 'Low gas use, but no known heat network',
+    registered_aggregate_with_model_estimate: 'Share published by CBS; number of homes and heat are estimated',
+    documented_operating_source: 'Described by the operator',
+    documented_example_consumer_not_complete_register: 'Described by the operator',
+    registered_development_not_operational_fact: 'Registered plan; this does not say that it is in use',
+    registered_potential_source_not_connection_fact: 'Possible source, not connected'
+});
+const CONSUMPTION_METHODS = Object.freeze({
+    cbs_wijk_business_buurt_proxy_v1: 'company use of the district (CBS), spread over its neighbourhoods with an estimate',
+    residential_anchor_geometry_completion_v1: 'homes only; company use is not known for this neighbourhood'
+});
+
+// A moment as a normal date in Dutch time: 2025-10-31T23:00:00Z is 1 November.
+function formatDate(value) {
+    const date = new Date(value);
+    return !value || Number.isNaN(date.getTime()) ? 'Unknown' : date.toLocaleDateString('en-GB', {
+        day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Amsterdam'
+    });
+}
+
+// In the villages of Graft-De Rijp the model only knows the homes; the companies are one figure for the district.
+const isHomesOnly = (prop) => prop.spatial_unit_type === 'buurt' && prop.business_electricity_kwh == null;
+// CBS does not publish the solar panels of homes in every neighbourhood.
+const isPvWithoutHomes = (prop) => prop.residential_input_status === 'suppressed';
 
 // Unified Color Logic
 function getColor(d, type) {
@@ -199,9 +251,10 @@ function openFeaturePanel() {
 function pvStyle(feature) {
     return {
         fillColor: getPvColor(Number(feature.properties.pv_capacity_kwp || 0)),
-        weight: 0.9,
+        weight: isPvWithoutHomes(feature.properties) ? 2.5 : 0.9,
         opacity: 0.75,
-        color: '#ffffff',
+        color: isPvWithoutHomes(feature.properties) ? '#d9480f' : '#ffffff',
+        dashArray: isPvWithoutHomes(feature.properties) ? '5 4' : null,
         fillOpacity: 0.72
     };
 }
@@ -251,11 +304,12 @@ function consumptionAreaStyle(feature) {
         feature.properties.annual_electricity_kwh;
     return {
         fillColor: getConsumptionColor(Number(annualConsumption || 0)),
-        weight: isWijk ? 2.5 : 0.9,
+        weight: isWijk ? 2.5 : isHomesOnly(feature.properties) ? 2 : 0.9,
         opacity: 0.85,
-        color: isWijk ? '#3f2b63' : '#ffffff',
-        dashArray: isWijk ? '6 4' : null,
-        fillOpacity: isWijk ? 0.3 : 0.68
+        color: isWijk ? '#3f2b63' : isHomesOnly(feature.properties) ? '#d9480f' : '#ffffff',
+        dashArray: isWijk ? '6 4' : isHomesOnly(feature.properties) ? '3 4' : null,
+        // Only the border of the district: a fill would change the colours of its villages.
+        fillOpacity: isWijk ? 0 : 0.68
     };
 }
 
@@ -605,34 +659,19 @@ function updateHeatEvidenceSummary() {
             (total, feature) => total + (Number(feature.properties?.heat_demand_estimate_gj_per_year) || 0),
             0
         );
-        const neighbourhoodCount = neighbourhoods.features.length;
         document.getElementById('heat-summary-consumers').textContent =
-            `${neighbourhoodCount.toLocaleString('nl-NL')} ` +
-            `neighbourhood${neighbourhoodCount === 1 ? '' : 's'}; ` +
-            `${Math.round(connectedDwellings).toLocaleString('nl-NL')} connected dwellings; ` +
-            `${(demandGj / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 1 })} TJ/year`;
+            `CBS 2024 (provisional): ${neighbourhoods.features.length} neighbourhoods with a published share, about ` +
+            `${Math.round(connectedDwellings).toLocaleString('nl-NL')} connected homes; estimated heat demand ` +
+            `${(demandGj / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 1 })} TJ/year. Other neighbourhoods are not included.`;
     }
     if (pc6) {
-        const signalFeatures = pc6.features.filter((feature) => [
-            'strong_low_gas_normal_electricity',
-            'moderate_low_gas_normal_electricity'
-        ].includes(feature.properties?.inference_class));
-        const checks = { supports: 0, conflicts: 0, inconclusive: 0 };
-        signalFeatures.forEach((feature) => {
-            const status = String(feature.properties?.liander_crosscheck_status || '');
-            if (status.startsWith('supports_')) checks.supports += 1;
-            else if (status.startsWith('conflicts_')) checks.conflicts += 1;
-            else checks.inconclusive += 1;
-        });
-        const outsideCount = signalFeatures.filter(
-            (feature) => feature.properties?.corroboration !== 'reported_heat_neighbourhood'
-        ).length;
+        const number = (value) => value.toLocaleString('nl-NL');
+        const { total, supports, conflicts, unclear } = HeatVisualization.allocationSummary(pc6.features);
         document.getElementById('heat-summary-pc6').textContent =
-            `${signalFeatures.length.toLocaleString('nl-NL')} low-gas PC6 signals; ` +
-            `${outsideCount.toLocaleString('nl-NL')} outside reported neighbourhoods`;
+            `Estimate per postcode: ${number(total[1])} homes in ${number(total[0])} postcodes.`;
         document.getElementById('heat-summary-crosscheck').textContent =
-            `Liander: ${checks.supports} support / ${checks.conflicts} conflict / ` +
-            `${checks.inconclusive} inconclusive`;
+            `In ${number(conflicts[0])} of them (${number(conflicts[1])} homes) the estimate is doubtful, because homes ` +
+            `there still have active gas connections. It fits in ${number(supports[0])} and is not clear in ${number(unclear[0])}.`;
     }
 }
 
@@ -907,9 +946,16 @@ async function loadMap() {
 
     try {
         const result = await Pc6MapData.loadConsumptionAreasFeatureCollection(fetch);
+        graftCompaniesKwh = result.data.features.map(({ properties }) => properties)
+            .find((prop) => prop.spatial_unit_code === GRAFT_DE_RIJP)?.business_electricity_kwh ?? null;
         consumptionAreasLayer = L.geoJSON(result.data, {
             style: consumptionAreaStyle,
             onEachFeature: (feature, layer) => {
+                // The district lies over its villages; a click must reach the village.
+                if (feature.properties.spatial_unit_type === 'wijk') {
+                    layer.options.interactive = false;
+                    return;
+                }
                 layer.on({
                     mouseover: (event) => event.target.setStyle({ weight: 2.5, color: '#2f3640' }),
                     mouseout: (event) => consumptionAreasLayer.resetStyle(event.target),
@@ -1094,7 +1140,7 @@ function searchPostcode() {
 
 // Update Legend
 function updateLegend() {
-    const existing = document.querySelector('.legend');
+    const existing = document.querySelector('.leaflet-control.legend');
     if (existing) existing.remove();
 
     const legend = L.control({position: 'bottomright'});
@@ -1133,12 +1179,12 @@ function updateLegend() {
                 div.innerHTML += '<i style="background:#9ca3af;opacity:0.5"></i> Reach: no station determined<br>';
             }
             if (gridControlChecked('grid-capacity-areas')) {
-                div.innerHTML += '<div class="legend-title">VOEDINGSGEBIED (CAPACITEITSKAART)</div>';
+                div.innerHTML += '<div class="legend-title">SUPPLY AREAS (CAPACITY MAP)</div>';
                 [...voedingsgebiedColors.keys()].forEach((id) => {
                     div.innerHTML += `<i style="background:${voedingsgebiedColor(id)};opacity:0.6"></i> ${escapeHtml(id)}<br>`;
                 });
-                div.innerHTML += '<i style="background:#d1d5db"></i> Afname en teruglevering verschillen<br>';
-                div.innerHTML += '<i style="background:#9ca3af;opacity:0.5"></i> Geen voedingsgebied gepubliceerd<br>';
+                div.innerHTML += '<i style="background:#d1d5db"></i> Different areas for use and feed-in<br>';
+                div.innerHTML += '<i style="background:#9ca3af;opacity:0.5"></i> No supply area published<br>';
             }
             if (selectedGridLayers().length === 0) {
                 div.innerHTML += 'No grid components selected';
@@ -1153,74 +1199,86 @@ function updateLegend() {
         if (currentMetric === 'ev_chargers') {
             div.innerHTML = '<div class="legend-title">PUBLIC EV CHARGERS</div>';
             div.innerHTML += '<i class="point-legend" style="background:#008b8b"></i> Charging location<br>';
+            div.innerHTML += '<div class="legend-note">Only the city of Alkmaar and its surroundings. Chargers in the villages'
+                + ' further east and south are not in the data; some locations shown are in neighbouring municipalities.</div>';
             return div;
         }
         if (currentMetric === 'heat_network') {
             const selected = new Set(selectedHeatViewIds());
-            div.innerHTML = '<div class="legend-title">HEAT EVIDENCE</div>';
+            div.innerHTML = '<div class="legend-title">DISTRICT HEATING</div>';
             if (selected.has('reported_neighbourhood_heat_consumers')) {
                 div.innerHTML += '<i class="heat-gradient"></i> Homes with district heating, CBS 2024 (0-100%)<br>';
             }
-            if (selected.has('allocated_pc6_heat_consumers')) {
-                div.innerHTML += '<i style="background:#084594"></i> Strong allocated PC6 evidence<br>';
-                div.innerHTML += '<i style="background:#4292c6"></i> Moderate allocated PC6 evidence<br>';
-                div.innerHTML += '<i style="background:#c6dbef"></i> Fallback PC6 allocation<br>';
-                div.innerHTML += '<i class="heat-outline-support"></i> Liander supports<br>';
-                div.innerHTML += '<i class="heat-outline-conflict"></i> Liander conflicts<br>';
-                div.innerHTML += '<i class="heat-outline-inconclusive"></i> Liander inconclusive<br>';
+            const allocated = selected.has('allocated_pc6_heat_consumers');
+            const doubtful = selected.has('conflicting_pc6_heat_consumers');
+            if (allocated || doubtful) {
+                div.innerHTML += '<i style="background:#084594"></i> Estimate: very low gas use<br>';
+                div.innerHTML += '<i style="background:#4292c6"></i> Estimate: low gas use<br>';
+                div.innerHTML += '<i style="background:#c6dbef"></i> Estimate: no evidence in the postcode<br>';
             }
+            if (allocated) {
+                div.innerHTML += '<i class="heat-outline-support"></i> Gas connections fit<br>';
+                div.innerHTML += '<i class="heat-outline-inconclusive"></i> Gas connections not clear<br>';
+            }
+            if (doubtful) div.innerHTML += '<i class="heat-outline-conflict"></i> Doubtful: homes still use gas<br>';
             if (selected.has('unallocated_pc6_heat_signals')) {
-                div.innerHTML += '<i style="background:#fdbb30"></i> Signal only, not allocated<br>';
+                div.innerHTML += '<i style="background:#fdbb30"></i> Low gas use, no known heat network<br>';
             }
             if (selected.has('excluded_electric_heating_pc6')) {
-                div.innerHTML += '<i style="background:#9e9ac8"></i> Possible electric heating excluded<br>';
+                div.innerHTML += '<i style="background:#9e9ac8"></i> Possibly electric heating<br>';
             }
             if (selected.has('registered_heat_network_developments')) {
-                div.innerHTML += '<i class="heat-development"></i> Registered network development<br>';
+                div.innerHTML += '<i class="heat-development"></i> Heat network in development<br>';
             }
             if (selected.has('documented_actual_heat_sources')) {
-                div.innerHTML += '<i class="point-legend" style="background:#cb181d"></i> Actual heat source<br>';
+                div.innerHTML += '<i class="point-legend" style="background:#cb181d"></i> Heat source in use<br>';
             }
             if (selected.has('documented_large_heat_consumers')) {
-                div.innerHTML += '<i class="point-legend" style="background:#2171b5"></i> Large heat consumer<br>';
+                div.innerHTML += '<i class="point-legend" style="background:#2171b5"></i> Large heat user (example)<br>';
             }
             if (selected.has('potential_heat_sources')) {
-                div.innerHTML += '<i class="point-legend" style="background:#238b45"></i> Potential heat source<br>';
+                div.innerHTML += '<i class="point-legend" style="background:#238b45"></i> Possible heat source (rough estimate)<br>';
             }
-            if (selected.size === 0) div.innerHTML += 'No heat evidence selected';
+            if (selected.size === 0) div.innerHTML += 'Nothing selected';
             return div;
         }
         if (currentMetric === 'consumption_areas') {
             const grades = [0, 1000000, 3000000, 7500000, 15000000, 30000000];
-            div.innerHTML = '<div class="legend-title">MODELLED ELECTRICITY USE, TOTAL OF THE AREA (kWh/YEAR)</div>';
+            div.innerHTML = '<div class="legend-title">MODELLED ELECTRICITY USE, TOTAL OF THE AREA (MILLION kWh/YEAR)</div>';
             grades.forEach((grade, index) => {
                 const upper = grades[index + 1];
-                const label = `${(grade / 1000000).toLocaleString('nl-NL')}${upper ? `-${upper / 1000000}` : '+'} M`;
+                const million = (value) => (value / 1000000).toLocaleString('nl-NL');
+                const label = `${million(grade)}${upper ? `–${million(upper)}` : '+'}`;
                 div.innerHTML += `<i style="background:${getConsumptionColor(grade + 1)}"></i> ${label}<br>`;
             });
+            div.innerHTML += '<i style="outline:2px dashed #d9480f;outline-offset:-2px"></i> Homes only, companies not known<br>';
+            div.innerHTML += '<i style="outline:2px dashed #3f2b63;outline-offset:-2px"></i> District of Graft-De Rijp<br>';
             return div;
         }
         const isPvCapacity = currentMetric === 'pv_capacity';
         const grades = isPvCapacity ? [0, 1000, 3000, 7500, 15000, 25000] :
             currentMetric === 'gas' ? [0, 400, 600, 800, 1000, 1200, 1500] :
             [0, 1500, 2000, 2500, 3000, 3500, 4000];
-        const title = isPvCapacity ? 'PV CAPACITY (kWp)' :
+        const title = isPvCapacity ? 'SOLAR PANELS, ESTIMATED CAPACITY (kWp)' :
             currentMetric === 'gas' ? 'AVERAGE GAS USE PER CONNECTION (m³/YEAR)' : 'AVERAGE ELECTRICITY FROM THE GRID PER CONNECTION (kWh/YEAR)';
         
         div.innerHTML = `<div style="margin-bottom:8px; font-weight:700; font-size:9px;">${title}</div>`;
         
         grades.forEach((g, i) => {
             const color = isPvCapacity ? getPvColor(g + 1) : getColor(g + 1, currentMetric);
-            div.innerHTML += `<i style="background:${color}"></i> ${g}${grades[i+1] ? '&ndash;'+grades[i+1] : '+'}<br>`;
+            div.innerHTML += `<i style="background:${color}"></i> ${g.toLocaleString('nl-NL')}${grades[i+1] ? '&ndash;'+grades[i+1].toLocaleString('nl-NL') : '+'}<br>`;
         });
+        if (isPvCapacity) div.innerHTML += '<i style="outline:2px dashed #d9480f;outline-offset:-2px"></i> Without homes (not published)<br>';
         const missing = !isPvCapacity && pc6Layer?.getLayers().some((l) => pc6Value(l.feature.properties) === null);
         if (!isPvCapacity && pc6Layer?.getLayers().some((l) => hasNoGas(l.feature.properties))) {
             div.innerHTML += `<i style="background:${NO_GAS_COLOR};outline:1px solid #9b9b9b;outline-offset:-1px"></i> No gas connection<br>`;
         }
         if (missing) div.innerHTML += '<i style="background:#c3c8d2"></i> Not available<br>';
+        if (!isPvCapacity && region.pc6Coverage) div.innerHTML += `<div class="legend-note">${region.pc6Coverage}</div>`;
         return div;
     };
     legend.addTo(map);
+    document.getElementById('legend-inline').innerHTML = legend.getContainer().innerHTML;
 }
 
 function updateSidePanel(prop) {
@@ -1261,6 +1319,8 @@ function updateSidePanel(prop) {
             of the postcode. Large connections, such as shared boilers and large companies, are not included. Solar
             power that is used directly is in neither electricity figure, so homes with solar panels use more electricity
             than is shown here.<br>
+            Gas is the standard yearly use: the use in a year with average weather. It also counts small businesses. The gas
+            figure of CBS for homes in 2023, a mild year, is lower.<br>
             ${region.feedInNote ? `${region.feedInNote}<br>` : ''}
             Source: ${sourceLabel}.
         </div>
@@ -1293,15 +1353,15 @@ function updatePvSidePanel(prop) {
             <div class="data-column">
                 <div class="column-header">Installed capacity</div>
                 <div class="data-group">
-                    <div class="data-label">Combined estimate</div>
+                    <div class="data-label">${isPvWithoutHomes(prop) ? 'Companies only (homes not published)' : 'Homes and companies'}</div>
                     <div class="data-value">${formatNum(prop.pv_capacity_kwp)} kWp</div>
                 </div>
                 <div class="data-group">
-                    <div class="data-label">Residential</div>
-                    <div class="data-value">${formatNum(prop.residential_kwp_real)} kWp</div>
+                    <div class="data-label">Homes</div>
+                    <div class="data-value">${isPvWithoutHomes(prop) ? 'Not available' : `${formatNum(prop.residential_kwp_real)} kWp`}</div>
                 </div>
                 <div class="data-group">
-                    <div class="data-label">Commercial</div>
+                    <div class="data-label">Companies</div>
                     <div class="data-value">${formatNum(prop.commercial_kwp_derived)} kWp</div>
                 </div>
             </div>
@@ -1314,7 +1374,9 @@ function updatePvSidePanel(prop) {
 
         <div class="pv-provenance">
             <strong>MODEL-ESTIMATED PV CAPACITY</strong><br>
-            Source period: ${escapeHtml(prop.source_reference_period)}<br>
+            Homes: CBS figures per neighbourhood of 2022, scaled to the total of Alkmaar in 2025. Companies: the total of
+            Alkmaar in 2025 (CBS), spread over the neighbourhoods by roof area.
+            ${isPvWithoutHomes(prop) ? 'CBS does not publish the panels of homes here, so the real total is higher or equal.' : ''}<br>
             Model version: ${escapeHtml(prop.model_version)}<br>
             <a href="/models/pv/metadata" target="_blank" rel="noopener">Model metadata</a>
         </div>
@@ -1351,7 +1413,7 @@ function updateEvSidePanel(prop) {
                 </div>
                 <div class="data-group">
                     <div class="data-label">Connectors</div>
-                    <div class="data-value">${formatNum(prop.available_connector_count)} / ${formatNum(prop.connector_count)} available</div>
+                    <div class="data-value">${formatNum(prop.connector_count)}</div>
                 </div>
                 <div class="data-group">
                     <div class="data-label">Maximum connector power</div>
@@ -1370,7 +1432,10 @@ function updateEvSidePanel(prop) {
         ${qualityMarkup(prop)}
         <div class="pv-provenance">
             <strong>PUBLIC CHARGER INVENTORY</strong><br>
-            Profile: ${prop.profile_available ? 'PT15M profile available' : 'No profile available'}<br>
+            Locations and connectors on ${formatDate(prop.source_retrieved_at)}; chargers can have been added or removed
+            since. The page does not show which connectors are free.<br>
+            The demand is a modelled scenario with the electric cars expected in 2030. It is not the use of today and not
+            measured.<br>
             Model version: ${escapeHtml(prop.model_version)}<br>
             <a href="/models/ev/metadata" target="_blank" rel="noopener">Model metadata</a>
         </div>
@@ -1379,35 +1444,34 @@ function updateEvSidePanel(prop) {
 
 function updateConsumptionSidePanel(prop) {
     const formatEnergy = (value) => value == null
-        ? 'Not available at this spatial level'
+        ? 'Not available'
         : `${Number(value).toLocaleString('nl-NL', { maximumFractionDigits: 0 })} kWh/year`;
-    const unitType = String(prop.spatial_unit_type || '').toUpperCase();
     openFeaturePanel().innerHTML = `
         <div class="pc6-header">${escapeHtml(prop.name)}</div>
-        <div class="feature-identifier">${escapeHtml(prop.spatial_unit_code)} · ${escapeHtml(unitType)}</div>
+        <div class="feature-identifier">${escapeHtml(prop.spatial_unit_code)} · Neighbourhood</div>
         <div class="data-grid consumption-grid">
             <div class="data-column">
                 <div class="column-header">Annual electricity</div>
                 <div class="data-group">
-                    <div class="data-label">Combined</div>
+                    <div class="data-label">${isHomesOnly(prop) ? 'Homes only, companies not known' : 'Homes and companies'}</div>
                     <div class="data-value">${formatEnergy(
                         prop.annual_electricity_consumption_kwh ?? prop.annual_electricity_kwh
                     )}</div>
                 </div>
                 <div class="data-group">
-                    <div class="data-label">Residential</div>
+                    <div class="data-label">Homes</div>
                     <div class="data-value">${formatEnergy(prop.residential_electricity_kwh)}</div>
                 </div>
                 <div class="data-group">
-                    <div class="data-label">Business</div>
+                    <div class="data-label">Companies</div>
                     <div class="data-value">${formatEnergy(prop.business_electricity_kwh)}</div>
                 </div>
                 <div class="data-group">
-                    <div class="data-label">Services / commerce</div>
+                    <div class="data-label">Of which services and shops</div>
                     <div class="data-value">${formatEnergy(prop.services_commerce_electricity_kwh)}</div>
                 </div>
                 <div class="data-group">
-                    <div class="data-label">Unknown industrial / business</div>
+                    <div class="data-label">Of which industry and unknown</div>
                     <div class="data-value">${formatEnergy(prop.unknown_industrial_business_electricity_kwh)}</div>
                 </div>
             </div>
@@ -1417,7 +1481,9 @@ function updateConsumptionSidePanel(prop) {
         <div class="pv-provenance">
             <strong>CONSUMPTION MODEL</strong><br>
             Reference period: ${escapeHtml(prop.source_reference_period)}<br>
-            Spatial allocation: ${escapeHtml(prop.allocation_method)}<br>
+            Method: ${escapeHtml(CONSUMPTION_METHODS[isHomesOnly(prop) ? 'residential_anchor_geometry_completion_v1' : prop.allocation_method] || String(prop.allocation_method).replaceAll('_', ' '))}<br>
+            ${isHomesOnly(prop) && graftCompaniesKwh !== null && String(prop.spatial_unit_code).startsWith('BU036110')
+        ? `Companies of all villages of Graft-De Rijp together: ${formatEnergy(graftCompaniesKwh)}. This is not included above.<br>` : ''}
             <a href="/models/consumption/metadata" target="_blank" rel="noopener">Model metadata</a>
         </div>
     `;
@@ -1465,9 +1531,11 @@ function updateGridLineSidePanel(prop) {
 }
 
 function updateGridTransformerSidePanel(prop) {
+    // The grid model gives every LV/MV transformer the same standard size; the real one is not published.
+    const isAssumed = prop.transformer_type === 'lv_mv' && prop.rated_power_kva != null;
     const rating = prop.rated_power_kva == null
         ? 'Unknown'
-        : `${Number(prop.rated_power_kva).toLocaleString('nl-NL')} kVA`;
+        : `${Number(prop.rated_power_kva).toLocaleString('nl-NL')} kVA${isAssumed ? ' (assumed)' : ''}`;
     openFeaturePanel().innerHTML = `
         <div class="pc6-header">Grid transformer</div>
         <div class="feature-identifier">${escapeHtml(prop.component_id)}</div>
@@ -1475,7 +1543,7 @@ function updateGridTransformerSidePanel(prop) {
             <div class="data-column">
                 <div class="data-group">
                     <div class="data-label">Transformer type</div>
-                    <div class="data-value">${escapeHtml(String(prop.transformer_type).toUpperCase())}</div>
+                    <div class="data-value">${escapeHtml(String(prop.transformer_type).toUpperCase().replace('_', '/'))}</div>
                 </div>
                 <div class="data-group">
                     <div class="data-label">Rated power</div>
@@ -1489,7 +1557,9 @@ function updateGridTransformerSidePanel(prop) {
         </div>
         ${qualityMarkup(prop)}
         <div class="pv-provenance">
-            <strong>GRID TOPOLOGY SNAPSHOT</strong><br>
+            <strong>ABOUT THIS DATA</strong><br>
+            ${isAssumed ? `The model uses the same standard size for every LV/MV transformer. The real size is not known, so do
+            not use this figure to judge whether there is room.<br>` : ''}
             Grid data: ${escapeHtml(prop.grid_data_version)}<br>
             <a href="/models/grid/metadata" target="_blank" rel="noopener">Model metadata</a>
         </div>
@@ -1598,7 +1668,7 @@ function updateGridReachSidePanel(prop, level) {
 
 function formatMw(value) {
     return value == null
-        ? 'Niet gepubliceerd'
+        ? 'Not published'
         : `${Number(value).toLocaleString('nl-NL', { maximumFractionDigits: 1 })} MW`;
 }
 
@@ -1606,19 +1676,19 @@ function capacityDirectionMarkup(prop, direction, label) {
     return `
         <div class="data-column">
             <div class="data-group">
-                <div class="data-label">${label}: voedingsgebied</div>
-                <div class="data-value compact-value">${escapeHtml(prop[`${direction}_service_area_name`] || prop[`${direction}_service_area_id`] || 'Geen')}</div>
+                <div class="data-label">${label}: supply area</div>
+                <div class="data-value compact-value">${escapeHtml(prop[`${direction}_service_area_name`] || prop[`${direction}_service_area_id`] || 'None')}</div>
             </div>
             <div class="data-group">
-                <div class="data-label">Bestaande / benodigde transportcapaciteit</div>
+                <div class="data-label">Transport capacity, existing / needed</div>
                 <div class="data-value">${escapeHtml(formatMw(prop[`existing_transport_capacity_${direction}_mw`]))} / ${escapeHtml(formatMw(prop[`required_transport_capacity_${direction}_mw`]))}</div>
             </div>
             <div class="data-group">
-                <div class="data-label">Wachtrij</div>
-                <div class="data-value">${escapeHtml(formatMw(prop[`queue_${direction}_mw`]))} (${escapeHtml(prop[`unique_requests_${direction}`] ?? '?')} aanvragen)</div>
+                <div class="data-label">Waiting list</div>
+                <div class="data-value">${escapeHtml(formatMw(prop[`queue_${direction}_mw`]))} (${escapeHtml(prop[`unique_requests_${direction}`] ?? '?')} requests)</div>
             </div>
             <div class="data-group">
-                <div class="data-label">Verwacht opgelost (RNB / TenneT)</div>
+                <div class="data-label">Expected to be solved (grid operator / TenneT)</div>
                 <div class="data-value">${escapeHtml(prop[`year_solved_${direction}`] || '?')} / ${escapeHtml(prop[`tennet_year_solved_${direction}`] || '?')}</div>
             </div>
         </div>
@@ -1629,23 +1699,24 @@ function updateGridCapacitySidePanel(prop) {
     const available = prop.assignment_status === 'available';
     const split = available && voedingsgebiedId(prop) === null;
     const congestionLink = prop.congestion_url && /^https:\/\//.test(prop.congestion_url)
-        ? `<a href="${escapeHtml(prop.congestion_url)}" target="_blank" rel="noopener">Congestie-informatie ${escapeHtml(prop.rnb || '')}</a><br>`
+        ? `<a href="${escapeHtml(prop.congestion_url)}" target="_blank" rel="noopener">Congestion information of ${escapeHtml(prop.rnb || '')}</a><br>`
         : '';
     openFeaturePanel().innerHTML = `
         <div class="pc6-header">${escapeHtml(prop.pc6_id)}</div>
-        <div class="feature-identifier">Voedingsgebied (capaciteitskaart)</div>
-        ${split ? '<div class="compact-value">Afname en teruglevering vallen onder verschillende voedingsgebieden, of één richting ontbreekt.</div>' : ''}
+        <div class="feature-identifier">Supply area (voedingsgebied) of this postcode</div>
+        ${available ? '<p class="electrification-warning">These figures are for the whole supply area, not for this postcode.</p>' : ''}
+        ${split ? '<div class="compact-value">Use and feed-in belong to different supply areas, or one of the two is missing.</div>' : ''}
         ${available ? `
         <div class="data-grid grid-component-grid">
-            ${capacityDirectionMarkup(prop, 'withdrawal', 'Afname')}
-            ${capacityDirectionMarkup(prop, 'injection', 'Teruglevering')}
+            ${capacityDirectionMarkup(prop, 'withdrawal', 'Use')}
+            ${capacityDirectionMarkup(prop, 'injection', 'Feed-in')}
         </div>` : `
-        <div class="compact-value">EDSN publiceert voor deze postcode geen voedingsgebied.</div>`}
+        <div class="compact-value">The capacity map has no supply area for this postcode.</div>`}
         ${qualityMarkup(prop)}
         <div class="pv-provenance">
-            <strong>EDSN CAPACITEITSKAART</strong><br>
-            Netbeheerder: ${escapeHtml(prop.rnb || 'onbekend')}<br>
-            Referentieperiode: ${escapeHtml(prop.source_reference_period || '?')}<br>
+            <strong>CAPACITY MAP OF THE GRID OPERATORS</strong><br>
+            Grid operator: ${escapeHtml(prop.rnb || 'unknown')}<br>
+            Year: ${escapeHtml(prop.source_reference_period || '?')}<br>
             ${congestionLink}
             Grid data: ${escapeHtml(prop.grid_data_version)}<br>
             <a href="/models/grid/metadata" target="_blank" rel="noopener">Model metadata</a>
@@ -1662,7 +1733,7 @@ function updateWindTurbineSidePanel(prop) {
         : `${Math.round(Number(prop.modeled_annual_energy_kwh)).toLocaleString('nl-NL')} kWh`;
     const capacityFactor = prop.modeled_capacity_factor == null
         ? 'Not available'
-        : `${(Number(prop.modeled_capacity_factor) * 100).toFixed(1)}%`;
+        : `${(Number(prop.modeled_capacity_factor) * 100).toLocaleString('nl-NL', { maximumFractionDigits: 1 })}%`;
     openFeaturePanel().innerHTML = `
         <div class="pc6-header">Wind turbine</div>
         <div class="feature-identifier">${escapeHtml(prop.feature_id)}</div>
@@ -1677,20 +1748,21 @@ function updateWindTurbineSidePanel(prop) {
                     <div class="data-value">${escapeHtml(prop.hub_height_m ?? '?')} / ${escapeHtml(prop.rotor_diameter_m ?? '?')} m</div>
                 </div>
                 <div class="data-group">
-                    <div class="data-label">Provisional 2025 energy</div>
+                    <div class="data-label">Modelled energy, wind of ${escapeHtml(prop.modeled_profile_year || 'unknown year')}</div>
                     <div class="data-value compact-value">${escapeHtml(annualEnergy)}</div>
                 </div>
                 <div class="data-group">
-                    <div class="data-label">Capacity factor</div>
+                    <div class="data-label">Modelled capacity factor</div>
                     <div class="data-value">${escapeHtml(capacityFactor)}</div>
                 </div>
             </div>
         </div>
         ${qualityMarkup(prop)}
         <div class="pv-provenance">
-            <strong>WIND INVENTORY AND PROVISIONAL MODEL</strong><br>
-            Source period: ${escapeHtml(prop.source_reference_period || 'Unknown')}<br>
-            Profile transport: ${prop.profile_transport_available ? 'Available' : 'Not yet available'}<br>
+            <strong>ENERGY IS MODELLED, NOT MEASURED</strong><br>
+            Based on a general power curve. Wake losses, downtime and switching off are not included, so the real energy
+            can differ. Position and capacity come from an inventory of RIVM.<br>
+            Inventory of ${formatDate(prop.source_reference_period)}<br>
             <a href="/models/wind/metadata" target="_blank" rel="noopener">Model metadata</a>
         </div>
     `;
@@ -1700,7 +1772,7 @@ function formatHeatValue(value, unit) {
     if (value === null || value === undefined || value === '') return 'Not available';
     const rendered = typeof value === 'number'
         ? value.toLocaleString('nl-NL', { maximumFractionDigits: 2 })
-        : String(value).replaceAll('_', ' ');
+        : HEAT_WORDS[value] || String(value).replaceAll('_', ' ');
     return `${rendered}${unit}`;
 }
 
@@ -1709,10 +1781,11 @@ function updateHeatSidePanel(layerId, prop) {
     const rows = config.fields.map(([field, label, unit]) => `
         <div class="data-group">
             <div class="data-label">${escapeHtml(label)}</div>
-            <div class="data-value compact-value">${escapeHtml(formatHeatValue(field === 'reference_year' && prop[field] ? String(prop[field]) : prop[field], unit))}</div>
+            <div class="data-value compact-value">${escapeHtml(field === 'status_date' ? formatDate(prop[field])
+                : formatHeatValue(field === 'reference_year' && prop[field] ? String(prop[field]) : prop[field], unit))}</div>
         </div>
     `).join('');
-    const evidenceStatus = String(prop.evidence_status || 'Not available').replaceAll('_', ' ');
+    const evidenceStatus = formatHeatValue(prop.evidence_status, '');
     openFeaturePanel().innerHTML = `
         <div class="pc6-header">${escapeHtml(config.title)}</div>
         <div class="feature-identifier">${escapeHtml(prop.feature_id)}</div>
@@ -1721,10 +1794,8 @@ function updateHeatSidePanel(layerId, prop) {
         </div>
         ${qualityMarkup(prop)}
         <div class="pv-provenance">
-            <strong>HEAT-NET-MAP EVIDENCE</strong><br>
-            ${layerId === 'reported_neighbourhood_heat_consumers' ? `The layer "Current heating of homes" shows 2025.
-            CBS used a better source for that year, so a difference is not only growth and the two years cannot be
-            compared directly.<br>` : ''}
+            <strong>ABOUT THIS DATA</strong><br>
+            ${HEAT_LAYER_NOTES[layerId] ? `${HEAT_LAYER_NOTES[layerId]}<br>` : ''}
             Evidence: ${escapeHtml(evidenceStatus)}<br>
             Snapshot: ${escapeHtml(prop.model_snapshot_id || 'Unknown')}<br>
             <a href="/models/heat/metadata" target="_blank" rel="noopener">Model metadata</a>

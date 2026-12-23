@@ -65,6 +65,7 @@ HEAT_PC6_FIXTURE = "pc6-1812ab"
 HEAT_VIEWS = {
     "reported_neighbourhood_heat_consumers": True,
     "allocated_pc6_heat_consumers": True,
+    "conflicting_pc6_heat_consumers": False,
     "unallocated_pc6_heat_signals": False,
     "excluded_electric_heating_pc6": False,
     "registered_heat_network_developments": True,

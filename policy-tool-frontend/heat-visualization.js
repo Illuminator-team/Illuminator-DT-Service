@@ -14,6 +14,7 @@
     const HEAT_VIEW_IDS = Object.freeze([
         'reported_neighbourhood_heat_consumers',
         'allocated_pc6_heat_consumers',
+        'conflicting_pc6_heat_consumers',
         'unallocated_pc6_heat_signals',
         'excluded_electric_heating_pc6',
         'registered_heat_network_developments',
@@ -25,6 +26,7 @@
     function sourceLayerId(viewId) {
         return [
             'allocated_pc6_heat_consumers',
+            'conflicting_pc6_heat_consumers',
             'unallocated_pc6_heat_signals',
             'excluded_electric_heating_pc6'
         ].includes(viewId) ? PC6_SOURCE_LAYER : viewId;
@@ -37,7 +39,9 @@
             return 'excluded_electric_heating_pc6';
         }
         if ((Number(properties.allocated_connected_dwellings_est) || 0) > 0) {
-            return 'allocated_pc6_heat_consumers';
+            // Homes were placed here although the grid operator still has active gas connections.
+            return String(properties.liander_crosscheck_status || '').startsWith('conflicts_')
+                ? 'conflicting_pc6_heat_consumers' : 'allocated_pc6_heat_consumers';
         }
         if (
             ['strong_low_gas_normal_electricity', 'moderate_low_gas_normal_electricity']
@@ -58,6 +62,19 @@
                 ? features.filter((feature) => pc6ViewId(feature) === viewId)
                 : [...features]
         };
+    }
+
+    // Postcodes and homes to which the model allocates district heating, by what the gas connections say.
+    function allocationSummary(features) {
+        const summary = { supports: [0, 0], conflicts: [0, 0], unclear: [0, 0], total: [0, 0] };
+        features.forEach(({ properties = {} }) => {
+            const homes = Number(properties.allocated_connected_dwellings_est) || 0;
+            if (!homes) return;
+            const status = String(properties.liander_crosscheck_status || '');
+            const kind = status.startsWith('supports_') ? 'supports' : status.startsWith('conflicts_') ? 'conflicts' : 'unclear';
+            [kind, 'total'].forEach((key) => { summary[key][0] += 1; summary[key][1] += homes; });
+        });
+        return summary;
     }
 
     function neighbourhoodColor(value) {
@@ -133,6 +150,7 @@
 
     return Object.freeze({
         HEAT_VIEW_IDS,
+        allocationSummary,
         neighbourhoodColor,
         pc6Fill,
         pc6Outline,

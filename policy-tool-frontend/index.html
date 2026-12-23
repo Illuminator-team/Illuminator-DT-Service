@@ -6,7 +6,7 @@
     <title>Alkmaar Urban Energy Analytics</title>
     
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="style.css?v=8efccb34" />
+    <link rel="stylesheet" href="style.css?v=664a9995" />
 </head>
 <body>
 
@@ -67,7 +67,7 @@
         <label class="visibility-item" for="grid-capacity-areas">
             <input type="checkbox" id="grid-capacity-areas" autocomplete="off" checked>
             <span class="area-swatch area-swatch-capacity" aria-hidden="true"></span>
-            <span>Voedingsgebied (capaciteitskaart)</span>
+            <span>Supply areas (capacity map)</span>
         </label>
         <label class="visibility-item" for="grid-lv-lines">
             <input type="checkbox" id="grid-lv-lines" autocomplete="off">
@@ -101,54 +101,60 @@
         </label>
     </fieldset>
     <fieldset id="heat-visibility" class="grid-visibility heat-visibility" hidden>
-        <legend>Heat evidence visibility</legend>
+        <legend>Show</legend>
         <label class="visibility-item" for="heat-reported-neighbourhoods">
             <input type="checkbox" id="heat-reported-neighbourhoods" data-heat-view="reported_neighbourhood_heat_consumers" data-heat-source="reported_neighbourhood_heat_consumers" checked>
             <span class="area-swatch heat-neighbourhood-swatch" aria-hidden="true"></span>
-            <span>Neighbourhood connection share</span>
+            <span>Share of homes per neighbourhood (CBS 2024)</span>
         </label>
         <label class="visibility-item" for="heat-allocated-pc6">
             <input type="checkbox" id="heat-allocated-pc6" data-heat-view="allocated_pc6_heat_consumers" data-heat-source="inferred_pc6_heat_consumers" checked>
             <span class="area-swatch heat-pc6-swatch" aria-hidden="true"></span>
-            <span>Allocated PC6 estimates</span>
+            <span>Estimate per postcode</span>
+        </label>
+        <label class="visibility-item" for="heat-conflicting-pc6">
+            <input type="checkbox" id="heat-conflicting-pc6" data-heat-view="conflicting_pc6_heat_consumers" data-heat-source="inferred_pc6_heat_consumers">
+            <span class="area-swatch heat-pc6-swatch heat-doubtful-swatch" aria-hidden="true"></span>
+            <span>Estimate per postcode, doubtful: homes there still use gas</span>
         </label>
         <label class="visibility-item" for="heat-unallocated-signals">
             <input type="checkbox" id="heat-unallocated-signals" data-heat-view="unallocated_pc6_heat_signals" data-heat-source="inferred_pc6_heat_consumers">
             <span class="area-swatch heat-signal-swatch" aria-hidden="true"></span>
-            <span>Unallocated PC6 signals</span>
+            <span>Low gas use, no known heat network</span>
         </label>
         <label class="visibility-item" for="heat-electric-exclusions">
             <input type="checkbox" id="heat-electric-exclusions" data-heat-view="excluded_electric_heating_pc6" data-heat-source="inferred_pc6_heat_consumers">
             <span class="area-swatch heat-exclusion-swatch" aria-hidden="true"></span>
-            <span>Electric-heating exclusions</span>
+            <span>Possibly electric heating</span>
         </label>
         <label class="visibility-item" for="heat-developments">
             <input type="checkbox" id="heat-developments" data-heat-view="registered_heat_network_developments" data-heat-source="registered_heat_network_developments" checked>
             <span class="area-swatch heat-development-swatch" aria-hidden="true"></span>
-            <span>Network developments</span>
+            <span>Heat networks in development</span>
         </label>
         <label class="visibility-item" for="heat-actual-sources">
             <input type="checkbox" id="heat-actual-sources" data-heat-view="documented_actual_heat_sources" data-heat-source="documented_actual_heat_sources" checked>
             <span class="point-swatch heat-actual-swatch" aria-hidden="true"></span>
-            <span>Actual heat sources</span>
+            <span>Heat source in use (not a complete list)</span>
         </label>
         <label class="visibility-item" for="heat-potential-sources">
             <input type="checkbox" id="heat-potential-sources" data-heat-view="potential_heat_sources" data-heat-source="potential_heat_sources">
             <span class="point-swatch heat-potential-swatch" aria-hidden="true"></span>
-            <span>Potential heat sources</span>
+            <span>Possible heat sources (rough estimate)</span>
         </label>
         <label class="visibility-item" for="heat-large-consumers">
             <input type="checkbox" id="heat-large-consumers" data-heat-view="documented_large_heat_consumers" data-heat-source="documented_large_heat_consumers" checked>
             <span class="point-swatch heat-consumer-swatch" aria-hidden="true"></span>
-            <span>Large heat consumers</span>
+            <span>Large heat users (examples)</span>
         </label>
     </fieldset>
     <div id="heat-evidence-summary" class="heat-evidence-summary" hidden aria-live="polite">
-        <strong>Alkmaar evidence snapshot</strong>
+        <strong>District heating in Alkmaar</strong>
         <span id="heat-summary-consumers">Loading neighbourhood evidence</span>
         <span id="heat-summary-pc6">Loading PC6 evidence</span>
-        <span id="heat-summary-crosscheck">Loading Liander cross-checks</span>
+        <span id="heat-summary-crosscheck">Loading the check with gas connections</span>
     </div>
+    <div id="legend-inline" class="info legend legend-inline"></div>
     <div class="layer-health" aria-live="polite">
         <div class="layer-source-row">
             <span class="source-indicator" aria-hidden="true"></span>
@@ -264,18 +270,18 @@
         <button type="button" id="electrification-dialog-close" class="secondary-btn">Close</button></header>
     <div id="electrification-dialog-body"></div>
 </dialog>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="regions.js?v=499183c6"></script>
+    <script src="regions.js?v=613a91c4"></script>
     <script src="map-data.js?v=967604f8"></script>
-    <script src="heat-visualization.js?v=45ca9565"></script>
+    <script src="heat-visualization.js?v=d047de97"></script>
     <script src="heating-method.js?v=4d8d8662"></script>
     <script src="energy-profiles.js?v=b88489fb"></script>
     <script src="energy-profiles-panel.js?v=5b39d2a1"></script>
     <script src="electrification-scenario.js?v=f1baba4c"></script>
     <script src="electrification-panel.js?v=d87de4fe"></script>
-    <script src="script.js?v=d816428b"></script>
+    <script src="script.js?v=009f9f96"></script>
 
-    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0"></script>
 </body>
 </html>
