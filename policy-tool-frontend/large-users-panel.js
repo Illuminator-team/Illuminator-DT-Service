@@ -1,6 +1,7 @@
 // The map layer and the details of large use and large generation. Loaded before script.js.
 const LARGE_EDITION = `Capacity map of Netbeheer Nederland, edition of 23 December 2026. The electricity grid layer and the scenario
-    still use the edition of 20 September 2026. There the south of the Boekelermeer belongs to OS OUDORP 10-1i, now to OS HEILOO 10-1i.`;
+    still use the edition of 20 September 2026. The largest difference: nearly all of Boekelermeer-Zuid and most of Boekelermeer-Noord now belong to OS HEILOO 10-1i,
+    before to the stations of Oudorp.`;
 // What the figures of a neighbourhood do not show.
 const LARGE_NOTES = Object.freeze({
     BU03610308: `The gas storage of TAQA has a plant in the Boekelermeer. It is connected directly to the national 150 kV grid of

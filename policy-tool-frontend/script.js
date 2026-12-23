@@ -1326,7 +1326,7 @@ function updateSidePanel(prop) {
 
     openFeaturePanel().innerHTML = `
         <div class="pc6-header">${escapeHtml(prop.postcode6)}</div>
-        <div class="column-header">Average per connection, per year (${region.energyYear || 2023})</div>
+        <div class="column-header">Average per connection, per year (standard use, ${region.energyYear})</div>
         <div class="data-group">
             <div class="data-label">Gas</div>
             <div class="data-value">${prop.p6_gasm3_2023 === 0 ? 'No gas connection' : formatPublished(prop.p6_gasm3_2023, 'm³')}</div>
@@ -1345,13 +1345,14 @@ function updateSidePanel(prop) {
         <div class="pv-provenance">
             <strong>METHODOLOGY</strong><br>
             Geometry: CBS ${region.pc6Year || 2021} PC6 boundaries.<br>
-            Energy: ${region.energySource || 'VNG (CBS) energy statistics 2023'}.<br>
+            Energy: ${region.energySource}.<br>
             The figures are averages over the small connections of the postcode or of a range of postcodes, not the total
             of the postcode. Large connections, such as shared boilers and large companies, are not included. Solar
             power that is used directly is in neither electricity figure, so homes with solar panels use more electricity
             than is shown here.<br>
             Gas is the standard yearly use: the use in a year with average weather. It also counts small businesses. It can
-            therefore differ from the gas figure of CBS, which is for homes in one real year.
+            therefore differ from the gas figure of CBS, which is for homes in one real year. The scenario uses the weather
+            of 2023, a mild year, so its gas use is about 10% lower than on this map.
             ${region.gasNote || ''}<br>
             ${region.feedInNote ? `${region.feedInNote}<br>` : ''}
             Source: ${sourceLabel}.

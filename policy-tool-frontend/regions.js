@@ -11,8 +11,10 @@
             id: 'alkmaar', title: 'Alkmaar',
             feedInNote: 'The source calls the electricity fed into the grid "production" and does not explain the figure,'
                 + ' so it is less certain.',
-            gasNote: 'For homes in Alkmaar it is about 15% more than CBS reports for 2023. That was a mild year, which'
-                + ' probably explains a part.',
+            energyYear: '1 January 2024',
+            energySource: 'standard annual use of Liander on 1 January 2024, from the energy data of VNG',
+            gasNote: 'For homes in Alkmaar the gas use in the weather of 2023 would be about 4% more than CBS reports'
+                + ' for that year.',
             path: '/dashboard/', center: [52.632, 4.753], example: '1811BB, 1822CC',
             // All postcodes of a supply area, also outside Alkmaar (capaciteitskaart, edition of 20 September 2026).
             areaPostcodes: Object.freeze({
@@ -49,10 +51,10 @@
             openPoints: Object.freeze([
                 'The scenario and the gas and electricity maps do not cover all of Delft, only the 1.180 postcodes in the'
                     + ' supply areas of the stations Delft 3, 6 and 7.',
-                'Voorhof: gas of homes is about 50% below CBS (2024). According to CBS, 38% of'
+                'Voorhof: gas of homes is about 57% below CBS, both in the weather of 2024. According to CBS, 38% of'
                     + ' the homes have a shared gas boiler (2025), which is missing here. Largest gaps: Roland'
                     + ' Holstbuurt, Aart van der Leeuwbuurt and Mythologiebuurt.',
-                'Buitenhof: gas of homes is about 37% below CBS (2024). According to CBS, 48% of'
+                'Buitenhof: gas of homes is about 45% below CBS, both in the weather of 2024. According to CBS, 48% of'
                     + ' the homes have a shared gas boiler (2025), which is missing here. Largest gaps:'
                     + ' Buitenhof-Noord, Gillisbuurt, Vrijheidsbuurt and Het Rode Dorp.',
                 'Until this is solved, the added load is too low there. The source only has small connections; a'

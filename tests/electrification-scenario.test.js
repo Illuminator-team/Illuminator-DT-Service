@@ -220,3 +220,10 @@ test('the map script checks for the panel before every use', () => {
         .replace(/if \(hasElectrificationPanel[^{]*\{[^}]*\}/g, '');
     assert.doesNotMatch(rest, /electrification[A-Z]|Electrification[A-Z]/);
 });
+
+test('the result explains why its gas use differs from the gas map', () => {
+    const { evaluate } = panelContext();
+    const note = evaluate('electrificationWeatherNote({ gas_use_m3_before: 901, gas_use_m3_standard_year: 1000 })');
+    assert.match(note, /1\.000 m³, as on the gas map; here it is 10% less/);
+    assert.equal(evaluate('electrificationWeatherNote({ gas_use_m3_before: 0, gas_use_m3_standard_year: 0 })'), '');
+});
