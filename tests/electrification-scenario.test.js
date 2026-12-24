@@ -357,7 +357,7 @@ test('only the station with an outdated supply area has its own note, and one no
     assert.doesNotMatch(markup('OS WARMENHUIZEN 10-1i'), /Heat results only/);
     const limits = (area) => evaluate(`electrificationLimitsMarkup(${JSON.stringify({
         provenance: { load_year: 2023 }, supply_areas: [area] })})`).replace(/\s+/g, ' ');
-    assert.match(limits({ series: null, congestion: null }), /Station loads are not shown, because.*7 to 21% below/);
+    assert.match(limits({ series: null, congestion: null }), /Station loads are not shown, because.*7 to 21% too low, and at the Boekelermeer business park it is much too high/);
     assert.doesNotMatch(limits({ series: null, congestion: [{}] }), /not shown/);
 });
 
