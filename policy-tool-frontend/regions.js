@@ -5,6 +5,10 @@
 }(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
+    const OUDORP_LOAD_NOT_SHOWN = 'The load of this station is not shown. The model places about twice as much company use in the'
+        + ' district with the Boekelermeer as the grid operators measure there. A new calculation is being made.'
+        + ' This says nothing about whether the station is full.';
+
     // The address of the page names the region: /dashboard/ or /Delft/. Traefik serves both from this folder.
     const REGIONS = Object.freeze({
         alkmaar: Object.freeze({
@@ -26,19 +30,20 @@
             mapNote: 'The electrification scenario still uses the edition of 20 September 2026: 56 postcodes have another station'
                 + ' there, 1 (1813BN) has a station only there and 12 are missing. The largest group, 23 postcodes, belongs to OS HEILOO 10-1i here and to the stations'
                 + ' of Oudorp in the scenario.',
+            // `missing` stands in the place of the load. CBS counts about twice as much company use in the district
+            // Overdie, with the Boekelermeer, as the grid operators measure there; the package leaves these loads out.
             stationNotes: Object.freeze({
                 'OS OUDORP 10-1i': Object.freeze({
                     always: 'On the newest capacity map (December 2026) most of the Boekelermeer belongs to OS HEILOO 10-1i.'
                         + ' This scenario still counts it here.',
-                    load: 'The load and the hours above capacity can be too high or too low. Do not rely on them. Too high,'
-                        + ' because the modelled load still includes the Boekelermeer. Too low, because the model probably'
-                        + ' still counts somewhat too much energy from the wind turbines here.'
-                })
+                    missing: OUDORP_LOAD_NOT_SHOWN
+                }),
+                'OS OUDORP 10-2i': Object.freeze({ missing: OUDORP_LOAD_NOT_SHOWN })
             }),
             // The turbines have small rotors for their power. The station loads account for that, but national figures
             // (CBS) suggest that the wind part is still 10 to 14% too high for such turbines.
             windNote: Object.freeze({
-                stations: Object.freeze(['OS OUDORP 10-2i', 'OS OTERLEEK 10-2i']),
+                stations: Object.freeze(['OS OTERLEEK 10-2i']),
                 text: 'the hours above capacity can be somewhat too low, because the model probably counts too much wind energy.'
             }),
             heating: 'data/alkmaar_heating.geojson', profiles: 'data/profiles/alkmaar/',
