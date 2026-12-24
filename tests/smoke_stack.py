@@ -75,7 +75,7 @@ HEAT_VIEWS = {
 }
 EV_RELEASE_COMMIT = "85502219157070ce6a76ef713fe35cf87fe47088"
 EV_CONTAINER_IMAGE = "ghcr.io/jortgroen/ev-map-api@sha256:ddf87bcb190565662f79fdd65aa6b7e752fffaa496e5efc439742b07c91a48bb"
-EV_FIXTURE = "NL-ALL-NLLOC018787"
+EV_FIXTURE = "NL-NUO-a7d67504-6419-4047-b2de-0d9b752116ed"
 CONSUMPTION_RELEASE_COMMIT = "c1baad4e87e189e495c2ec40654b79c67ed4acab"
 CONSUMPTION_CONTAINER_IMAGE = "ghcr.io/jortgroen/consumption-map-api@sha256:67da0c9b1a44bfc5d72ec32133dc0080a478990cf9ef3b542953cb69080b567e"
 CONSUMPTION_FIXTURE = "BU03610308"
@@ -806,8 +806,8 @@ def check_ev_layer(client: SmokeClient) -> None:
     require(collection.get("numberReturned") == 1, "EV fixture charger is missing")
     feature = collection["features"][0]
     properties = feature["properties"]
-    require(properties["address"] == "Diamantweg 10", "EV fixture address drift")
-    require(properties["connector_count"] == 6, "EV fixture connector count drift")
+    require(properties["address"] == "Toermalijnstraat 5", "EV fixture address drift")
+    require(properties["connector_count"] == 19, "EV fixture connector count drift")
     require(properties["profile_available"] is True, "EV fixture profile link drift")
     require(0 <= properties["datacompleetheid"] <= 3, "EV fixture quality drift")
 
@@ -1260,8 +1260,8 @@ def check_ev_layer(client: SmokeClient) -> None:
     require(collection.get("numberReturned") == 1, "EV fixture charger is missing")
     feature = collection["features"][0]
     properties = feature["properties"]
-    require(properties["address"] == "Diamantweg 10", "EV fixture address drift")
-    require(properties["connector_count"] == 6, "EV fixture connector count drift")
+    require(properties["address"] == "Toermalijnstraat 5", "EV fixture address drift")
+    require(properties["connector_count"] == 19, "EV fixture connector count drift")
     require(properties["profile_available"] is True, "EV fixture profile link drift")
     require(0 <= properties["datacompleetheid"] <= 3, "EV fixture quality drift")
 
