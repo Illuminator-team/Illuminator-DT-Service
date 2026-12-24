@@ -1441,6 +1441,7 @@ function updateEvSidePanel(prop) {
     const linked = Number(prop.linked_connector_count);
     const missing = Number(prop.unsupported_connector_count);
     const hasProfile = linked > 0;
+    const share = hasProfile && missing > 0 ? ` (${linked} of ${linked + missing} charge points)` : '';
     const profileNote = !hasProfile
         ? 'There is no modelled demand for this location, because the model has no profile for its power. That does not mean'
             + ' that nobody charges here.<br>'
@@ -1465,11 +1466,11 @@ function updateEvSidePanel(prop) {
                 </div>
                 <div class="data-group">
                     <div class="data-label">Modelled annual demand</div>
-                    <div class="data-value">${hasProfile ? `${formatNum(prop.modeled_annual_energy_kwh)} kWh` : 'Not available'}</div>
+                    <div class="data-value">${hasProfile ? `${formatNum(prop.modeled_annual_energy_kwh)} kWh${share}` : 'Not available'}</div>
                 </div>
                 <div class="data-group">
                     <div class="data-label">Modelled annual peak</div>
-                    <div class="data-value">${hasProfile ? `${formatNum(prop.modeled_annual_peak_kw, 1)} kW` : 'Not available'}</div>
+                    <div class="data-value">${hasProfile ? `${formatNum(prop.modeled_annual_peak_kw, 1)} kW${share}` : 'Not available'}</div>
                 </div>
             </div>
         </div>
