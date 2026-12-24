@@ -12,8 +12,8 @@ sys.path.insert(0, str(ROOT / "layer-publisher"))
 from ev import fetch_ev_artifact, load_ev_records  # noqa: E402
 from pc6 import get_layer_config, load_manifest  # noqa: E402
 
-RELEASE_COMMIT = "8a904634308bf59d0271cd0a8a2e8310fab00239"
-IMAGE_IDENTITY = "ghcr.io/jortgroen/ev-map-api@sha256:ef9731817df61324e0613fa3b03957bdb0cc93f9d07b6f86e30f0a0cfc6a839c"
+RELEASE_COMMIT = "85502219157070ce6a76ef713fe35cf87fe47088"
+IMAGE_IDENTITY = "ghcr.io/jortgroen/ev-map-api@sha256:ddf87bcb190565662f79fdd65aa6b7e752fffaa496e5efc439742b07c91a48bb"
 MODEL_VERSION = "0.3.0"
 CONTRACT_VERSION = "1.0.0"
 QUALITY_METHOD = "EV-DATA-COMPLETE-001"
