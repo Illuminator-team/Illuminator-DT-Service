@@ -28,7 +28,7 @@
                 + ' of Oudorp in the scenario.',
             // Shown once above the stations while the server releases no station loads (SCENARIO_MAX_VIEW).
             loadNote: 'Station loads are not shown, because our model does not agree well enough with the figures of the grid'
-                + ' operator yet. For OS ALKMAAR 10-1i it is 11 to 16% below them.',
+                + ' operator yet: in the areas of Alkmaar, Heiloo and Oudorp it is 7 to 21% below them.',
             stationNotes: Object.freeze({
                 'OS OUDORP 10-1i': Object.freeze({
                     always: 'On the newest capacity map (December 2026) most of the Boekelermeer belongs to OS HEILOO 10-1i.'
