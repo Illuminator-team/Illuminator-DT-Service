@@ -320,20 +320,22 @@ test('the note under the table explains the hours and names the winter of the st
     }
 });
 
-test('only the station with an outdated supply area has a note, with a warning where its load is shown', () => {
+test('only the station with an outdated supply area has a note, and both stations of Oudorp say why no load is shown', () => {
     const { REGIONS } = require('../policy-tool-frontend/regions.js');
     const { evaluate } = panelContext();
     evaluate(`electrificationRegion.stationNotes = ${JSON.stringify(REGIONS.alkmaar.stationNotes)};
         electrificationCongestionMarkup = electrificationPeakMarkup = electrificationWintersMarkup = electrificationBadge = () => '';`);
-    const markup = (id, congestion) => evaluate(`electrificationAreaMarkup(${JSON.stringify({
+    const markup = (id, status = 'no_station_series') => evaluate(`electrificationAreaMarkup(${JSON.stringify({
         supply_area_id: id, added_peak_pct_of_limit: null, added_peak_kw: 0, added_electricity_kwh: 0,
-        postcodes_included: 1, postcodes_in_area: 1, limit: null, station_status: 'available', series: null, congestion
+        postcodes_included: 1, postcodes_in_area: 1, limit: null, station_status: status, series: null, congestion: null
     })})`).replace(/\s+/g, ' ');
-    assert.match(markup('OS OUDORP 10-1i', [{}]), /OS HEILOO 10-1i.*Do not rely on them/);
-    assert.match(markup('OS OUDORP 10-1i', [{}]), /too high or too low/);
-    assert.match(markup('OS OUDORP 10-1i', null), /OS HEILOO 10-1i/);
-    assert.doesNotMatch(markup('OS OUDORP 10-1i', null), /Do not rely/);
-    assert.doesNotMatch(markup('OS ALKMAAR 10-1i', [{}]), /HEILOO/);
+    assert.match(markup('OS OUDORP 10-1i'), /OS HEILOO 10-1i.*The load of this station is not shown/);
+    assert.match(markup('OS OUDORP 10-2i'), /The load of this station is not shown.*about twice as much/);
+    assert.doesNotMatch(markup('OS OUDORP 10-2i'), /HEILOO|Heat results only|undefined/);
+    assert.match(markup('OS WARMENHUIZEN 10-1i'), /Heat results only/);
+    // The view with only the added load never shows a station load, so nothing is missing there.
+    assert.doesNotMatch(markup('OS OUDORP 10-2i', 'available'), /not shown/);
+    assert.doesNotMatch(markup('OS ALKMAAR 10-1i', 'available'), /HEILOO|not shown/);
 });
 
 test('the wind note names only the stations whose load is shown', () => {
@@ -342,8 +344,8 @@ test('the wind note names only the stations whose load is shown', () => {
     evaluate(`electrificationRegion.windNote = ${JSON.stringify(REGIONS.alkmaar.windNote)};`);
     const note = (...areas) => evaluate(`electrificationWindNote(${JSON.stringify({ supply_areas: areas
         .map(([id, series]) => ({ supply_area_id: id, series, congestion: null })) })})`);
-    assert.match(note(['OS OUDORP 10-2i', {}], ['OS ALKMAAR 10-1i', {}]), /^ OS OUDORP 10-2i: the hours above capacity can be somewhat too low/);
-    assert.equal(note(['OS OUDORP 10-2i', null]), '');
+    assert.match(note(['OS OTERLEEK 10-2i', {}], ['OS ALKMAAR 10-1i', {}]), /^ OS OTERLEEK 10-2i: the hours above capacity can be somewhat too low/);
+    assert.equal(note(['OS OTERLEEK 10-2i', null]), '');
     // Its turbines have ordinary rotors: the wind part is not too high there.
     assert.equal(note(['OS OTERLEEK 10-4i', {}]), '');
     assert.equal(note(['OS OUDORP 10-1i', {}], ['OS ALKMAAR 10-1i', {}]), '');
