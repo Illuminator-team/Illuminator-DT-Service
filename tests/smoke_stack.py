@@ -1427,8 +1427,8 @@ def check_congestion_model_api(client: SmokeClient) -> None:
     scenario = metadata.get("electrification_scenario", {})
     require(scenario.get("synthetic") is not True, "Electrification uses synthetic data")
     require(
-        scenario.get("most_detailed_view") == "full",
-        "Electrification does not release the approved views",
+        scenario.get("most_detailed_view") == "added_load",
+        "Electrification releases station loads that are not approved",
     )
     try:
         client.post_json(

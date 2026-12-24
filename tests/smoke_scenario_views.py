@@ -1,6 +1,6 @@
 """Checks SCENARIO_MAX_VIEW on the deployed congestion image, with its invented test data.
 
-The live server releases every view, so only this shows that a lower cap still refuses them.
+The live server releases only the lowest view; this shows that every cap refuses what is above it.
 """
 
 from __future__ import annotations
