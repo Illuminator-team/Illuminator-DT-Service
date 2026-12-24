@@ -31,13 +31,14 @@
                     always: 'On the newest capacity map (December 2026) most of the Boekelermeer belongs to OS HEILOO 10-1i.'
                         + ' This scenario still counts it here.',
                     load: 'The load and the hours above capacity can be too high or too low. Do not rely on them. Too high,'
-                        + ' because the modelled load still includes the Boekelermeer. Too low, because the model counts too much'
-                        + ' energy from the wind turbines here.'
+                        + ' because the modelled load still includes the Boekelermeer. Too low, because the model probably'
+                        + ' still counts somewhat too much energy from the wind turbines here.'
                 })
             }),
-            // The turbines have small rotors for their power; the wind part of these station loads does not account for that.
+            // The turbines have small rotors for their power. The station loads account for that, but national figures
+            // (CBS) suggest that the wind part is still 10 to 14% too high for such turbines.
             windNote: Object.freeze({
-                stations: Object.freeze(['OS OUDORP 10-2i', 'OS OTERLEEK 10-2i', 'OS OTERLEEK 10-4i']),
+                stations: Object.freeze(['OS OUDORP 10-2i', 'OS OTERLEEK 10-2i']),
                 text: 'the hours above capacity can be somewhat too low, because the model probably counts too much wind energy.'
             }),
             heating: 'data/alkmaar_heating.geojson', profiles: 'data/profiles/alkmaar/',
