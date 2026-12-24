@@ -73,9 +73,9 @@ HEAT_VIEWS = {
     "potential_heat_sources": False,
     "documented_large_heat_consumers": True,
 }
-EV_RELEASE_COMMIT = "8a904634308bf59d0271cd0a8a2e8310fab00239"
-EV_CONTAINER_IMAGE = "ghcr.io/jortgroen/ev-map-api@sha256:ef9731817df61324e0613fa3b03957bdb0cc93f9d07b6f86e30f0a0cfc6a839c"
-EV_FIXTURE = "NL-ALL-NLLOC018787"
+EV_RELEASE_COMMIT = "85502219157070ce6a76ef713fe35cf87fe47088"
+EV_CONTAINER_IMAGE = "ghcr.io/jortgroen/ev-map-api@sha256:ddf87bcb190565662f79fdd65aa6b7e752fffaa496e5efc439742b07c91a48bb"
+EV_FIXTURE = "NL-NUO-a7d67504-6419-4047-b2de-0d9b752116ed"
 CONSUMPTION_RELEASE_COMMIT = "c1baad4e87e189e495c2ec40654b79c67ed4acab"
 CONSUMPTION_CONTAINER_IMAGE = "ghcr.io/jortgroen/consumption-map-api@sha256:67da0c9b1a44bfc5d72ec32133dc0080a478990cf9ef3b542953cb69080b567e"
 CONSUMPTION_FIXTURE = "BU03610308"
@@ -721,7 +721,7 @@ def check_ev_model_api(client: SmokeClient) -> None:
     readiness = client.get_json("/models/ev/ready", timeout=120)
     require(readiness.get("ready") is True, "EV model is not ready")
     require(readiness.get("state") == "ready", "EV readiness state drift")
-    require(readiness.get("feature_count") == 784, "EV release feature count drift")
+    require(readiness.get("feature_count") == 584, "EV release feature count drift")
     require(readiness.get("release_commit") == EV_RELEASE_COMMIT, "EV release identity drift")
     require(readiness.get("container_image") == EV_CONTAINER_IMAGE, "EV image identity drift")
 
@@ -733,7 +733,7 @@ def check_ev_model_api(client: SmokeClient) -> None:
     layers = client.get_json("/models/ev/layers")
     by_layer = {item["id"]: item for item in layers.get("layers", [])}
     require(EV_LAYER in by_layer, "EV charger layer contract is missing")
-    require(by_layer[EV_LAYER].get("current_feature_count") == 784, "EV layer count drift")
+    require(by_layer[EV_LAYER].get("current_feature_count") == 584, "EV layer count drift")
 
     run = client.post_json(
         "/models/ev/runs",
@@ -746,7 +746,7 @@ def check_ev_model_api(client: SmokeClient) -> None:
     require(len(output_links) == 1, "EV run did not return one output")
     output = client.get_json(f"/models/ev{output_links[0]}")
     require(output.get("layer_id") == EV_LAYER, "EV output layer drift")
-    require(output.get("feature_count") == 784, "EV output feature count drift")
+    require(output.get("feature_count") == 584, "EV output feature count drift")
     data_path = output.get("links", {}).get("data")
     require(isinstance(data_path, str) and data_path.startswith("/outputs/"), "EV data link drift")
     status, content, content_type = client.get(f"/models/ev{data_path}", timeout=300)
@@ -806,8 +806,8 @@ def check_ev_layer(client: SmokeClient) -> None:
     require(collection.get("numberReturned") == 1, "EV fixture charger is missing")
     feature = collection["features"][0]
     properties = feature["properties"]
-    require(properties["address"] == "Diamantweg 10", "EV fixture address drift")
-    require(properties["connector_count"] == 6, "EV fixture connector count drift")
+    require(properties["address"] == "Toermalijnstraat 5", "EV fixture address drift")
+    require(properties["connector_count"] == 19, "EV fixture connector count drift")
     require(properties["profile_available"] is True, "EV fixture profile link drift")
     require(0 <= properties["datacompleetheid"] <= 3, "EV fixture quality drift")
 
@@ -1175,7 +1175,7 @@ def check_ev_model_api(client: SmokeClient) -> None:
     readiness = client.get_json("/models/ev/ready", timeout=120)
     require(readiness.get("ready") is True, "EV model is not ready")
     require(readiness.get("state") == "ready", "EV readiness state drift")
-    require(readiness.get("feature_count") == 784, "EV release feature count drift")
+    require(readiness.get("feature_count") == 584, "EV release feature count drift")
     require(readiness.get("release_commit") == EV_RELEASE_COMMIT, "EV release identity drift")
     require(readiness.get("container_image") == EV_CONTAINER_IMAGE, "EV image identity drift")
 
@@ -1187,7 +1187,7 @@ def check_ev_model_api(client: SmokeClient) -> None:
     layers = client.get_json("/models/ev/layers")
     by_layer = {item["id"]: item for item in layers.get("layers", [])}
     require(EV_LAYER in by_layer, "EV charger layer contract is missing")
-    require(by_layer[EV_LAYER].get("current_feature_count") == 784, "EV layer count drift")
+    require(by_layer[EV_LAYER].get("current_feature_count") == 584, "EV layer count drift")
 
     run = client.post_json(
         "/models/ev/runs",
@@ -1200,7 +1200,7 @@ def check_ev_model_api(client: SmokeClient) -> None:
     require(len(output_links) == 1, "EV run did not return one output")
     output = client.get_json(f"/models/ev{output_links[0]}")
     require(output.get("layer_id") == EV_LAYER, "EV output layer drift")
-    require(output.get("feature_count") == 784, "EV output feature count drift")
+    require(output.get("feature_count") == 584, "EV output feature count drift")
     data_path = output.get("links", {}).get("data")
     require(isinstance(data_path, str) and data_path.startswith("/outputs/"), "EV data link drift")
     status, content, content_type = client.get(f"/models/ev{data_path}", timeout=300)
@@ -1260,8 +1260,8 @@ def check_ev_layer(client: SmokeClient) -> None:
     require(collection.get("numberReturned") == 1, "EV fixture charger is missing")
     feature = collection["features"][0]
     properties = feature["properties"]
-    require(properties["address"] == "Diamantweg 10", "EV fixture address drift")
-    require(properties["connector_count"] == 6, "EV fixture connector count drift")
+    require(properties["address"] == "Toermalijnstraat 5", "EV fixture address drift")
+    require(properties["connector_count"] == 19, "EV fixture connector count drift")
     require(properties["profile_available"] is True, "EV fixture profile link drift")
     require(0 <= properties["datacompleetheid"] <= 3, "EV fixture quality drift")
 
