@@ -382,7 +382,7 @@ const impactArea = (id, cold, extra = {}) => ({
     ...extra
 });
 const impactResult = (areas, extra = {}) => ({
-    electrified_fraction: 0.3, cop: 3, postcodes_selected: 4, excluded: [], flagged: [], supply_areas: areas, groups: null,
+    electrified_fraction: 0.3, cop: 3, postcodes_selected: 4, postcodes_with_gas_data: 4, excluded: [], flagged: [], supply_areas: areas, groups: null,
     winter: { winter_id: 'cold', weather_year: 2012, cop_year: 2.8, cop_at_peak: 1.5, outdoor_c_at_peak: -15 },
     provenance: { load_year: 2023, synthetic: false }, ...extra
 });
@@ -464,7 +464,7 @@ test('the neighbourhoods are ranked, and their postcodes are the selection', () 
     assert.deepEqual(parts, { groups: [{ id: 'BU1', name: 'One', postcodes: ['1811AA'] }, { id: 'BU2', name: 'Two', postcodes: ['1811AC'] }], unknown: ['1899ZZ'] });
     assert.deepEqual(scenario.buildRequest(['1811AA', '1811AC'], { ...INPUT, groups: parts.groups }).groups,
         [{ group_id: 'BU1', postcodes: ['1811AA'] }, { group_id: 'BU2', postcodes: ['1811AC'] }]);
-    const group = (id, cold) => ({ group_id: id, supply_area_ids: ['A'], winters: impactArea('A', cold).winters });
+    const group = (id, cold) => ({ group_id: id, postcodes_with_gas_data: 1, supply_area_ids: ['A'], winters: impactArea('A', cold).winters });
     const { stations } = impactPage(impactResult([impactArea('A', 3000)], { groups: [group('BU1', 1000), group('BU2', 2000)] }), [['A', FULL]], parts);
     assert.ok(stations.indexOf('Two') < stations.indexOf('One'));
     assert.match(stations, /do not have to add up to the station.*Not in the list of CBS: 1899ZZ/);
@@ -482,4 +482,32 @@ test('views with a station load start with a warning, and a load below the capac
     // A station without a load in the package says so in these views.
     assert.equal(evaluate("showsElectrificationLoadNote([{}], 'full')"), false);
     assert.equal(evaluate("showsElectrificationLoadNote([{}], 'added_load')"), true);
+});
+
+test('a neighbourhood without data is no zero, and partly known or without gas use says so', () => {
+    const names = ['Known', 'Partly', 'Unknown', 'No gas'];
+    const groups = names.map((name, i) => ({ id: `BU${i}`, name, postcodes: Array.from({ length: 30 }, (_, n) => `18${i}${n}`) }));
+    const answer = (known, cold) => (_, i) => ({
+        group_id: `BU${i}`, postcodes_with_gas_data: known[i], supply_area_ids: known[i] ? ['A'] : [], winters: impactArea('A', cold[i]).winters
+    });
+    const { stations } = impactPage(impactResult([impactArea('A', 3000)], {
+        groups: names.map(answer([30, 12, 0, 30], [1000, 2000, 0, 0]))
+    }), [['A', FULL]], { groups });
+    const list = stations.slice(stations.indexOf('Which neighbourhoods'));
+    const places = ['Partly', 'Known', 'No gas', 'Unknown'].map((name) => list.indexOf(`<span>${name}<`));
+    assert.ok(places.every((place, i) => place > 0 && (!i || places[i - 1] < place)), 'no data below the ranked ones');
+    assert.match(list, /Partly<small>A<\/small><small>12 of 30 postcodes with data<\/small><\/span>.*?<strong>2,0 MW/);
+    assert.match(list, /Unknown<\/span><em>No gas data<\/em>/);
+    assert.match(list, /No gas<small>A<\/small><small>no gas use in the data<\/small><\/span><div class="impact-track"><\/div><strong>0 MW/);
+    assert.doesNotMatch(list, /Known<small>A<\/small><small>/);
+});
+
+test('a large missing part of the selection is named above the figures in every view', () => {
+    const { evaluate } = panelContext();
+    const missing = (selected, known) => evaluate(`electrificationMissingMarkup({ postcodes_selected: ${selected}, postcodes_with_gas_data: ${known} })`).replace(/\s+/g, ' ');
+    assert.match(missing(266, 96), /170 of 266 selected postcodes have no data; the added load is too low/);
+    assert.equal(missing(517, 513), '');
+    assert.equal(missing(1, 1), '');
+    const { summary } = impactPage(impactResult([impactArea('A', 3000)], { postcodes_selected: 266, postcodes_with_gas_data: 96 }), [['A', FULL]]);
+    assert.ok(summary.indexOf('170 of 266') > 0 && summary.indexOf('170 of 266') < summary.indexOf('Your policy'));
 });

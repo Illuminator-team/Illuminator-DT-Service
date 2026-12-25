@@ -207,6 +207,13 @@ function electrificationEfficiencyMarkup(result) {
         ${electrificationNumber(winter.outdoor_c_at_peak)} °C.</p>`;
 }
 
+// Above the figures when a large part of the selection is missing in them.
+function electrificationMissingMarkup({ postcodes_selected: selected, postcodes_with_gas_data: known }) {
+    const missing = selected - known;
+    return missing >= 0.1 * selected && missing > 0 ? `<p class="electrification-warning"><b>${electrificationNumber(missing)} of
+        ${electrificationNumber(selected)} selected postcodes have no data; the added load is too low.</b></p>` : '';
+}
+
 // Which selected postcodes count as zero or not at all.
 function electrificationDataNotes(result) {
     const excluded = ElectrificationScenario.excludedSummary(result.excluded);
@@ -228,7 +235,7 @@ function electrificationHeatMarkup(result) {
             ${leftOut ? `<p class="electrification-note">${leftOut}</p>` : ''}</div>`;
     }
     const period = result.winter ? `in the weather of ${result.winter.weather_year}` : 'per year';
-    return `
+    return `${electrificationMissingMarkup(result)}
         <div class="tiles">
             <div class="tile"><span>Gas saved</span>
                 <strong>${electrificationNumber(saved)}</strong><small>m³ ${period}</small></div>

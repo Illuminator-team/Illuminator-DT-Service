@@ -160,17 +160,31 @@ function impactGroups(neighbourhoods, postcodes) {
     return { groups, unknown: [...selected].sort() };
 }
 
+// One neighbourhood. Without data there is no figure: a zero would say that heat pumps cost the grid nothing there.
+function impactNeighbourhoodRow(row, scale) {
+    const { postcodes_with_gas_data: known, selected } = row;
+    const notes = [
+        escapeHtml(row.supply_area_ids.join(', ')),
+        known && known < selected ? `${known} of ${selected} postcodes with data` : '',
+        known && !(row.peak > 0) ? 'no gas use in the data' : ''
+    ].filter(Boolean).map((note) => `<small>${note}</small>`).join('');
+    const label = `${escapeHtml(row.name)}${notes}`;
+    return known ? impactBar(label, row.peak / 1000, impactMegawatts(row.peak), 'policy', scale)
+        : impactMissing(label, 'No gas data');
+}
+
 function impactNeighbourhoodsMarkup(result, { groups, unknown }) {
     if (!result.groups || !(result.electrified_fraction > 0)) return '';
-    const names = new Map(groups.map(({ id, name }) => [id, name]));
-    const rows = result.groups.map((group) => ({ ...group, peak: impactPeak(group) })).sort((a, b) => b.peak - a.peak);
+    const own = new Map(groups.map((group) => [group.id, group]));
+    const rows = result.groups.map((group) => ({
+        ...group, peak: impactPeak(group), name: own.get(group.group_id).name, selected: own.get(group.group_id).postcodes.length
+    })).sort((a, b) => (b.postcodes_with_gas_data > 0) - (a.postcodes_with_gas_data > 0) || b.peak - a.peak);
     if (rows.length < 2 || !(rows[0].peak > 0)) return '';
     const { winter_id: id, weather_year: year } = impactWinters(rows[0])[0];
-    const list = (part) => `<div class="impact-bars" data-list="neighbourhoods">${part.map((row) => impactBar(
-        `${escapeHtml(names.get(row.group_id))}<small>${escapeHtml(row.supply_area_ids.join(', '))}</small>`,
-        row.peak / 1000, impactMegawatts(row.peak), 'policy', rows[0].peak / 1000
-    )).join('')}</div>`;
+    const list = (part) => `<div class="impact-bars" data-list="neighbourhoods">${part
+        .map((row) => impactNeighbourhoodRow(row, rows[0].peak / 1000)).join('')}</div>`;
     const rest = rows.slice(IMPACT_NEIGHBOURHOODS);
+    const empty = rest.filter((row) => !row.postcodes_with_gas_data).length;
     return `
         <div class="card">
             <h4>Which neighbourhoods add most</h4>
@@ -179,7 +193,7 @@ function impactNeighbourhoodsMarkup(result, { groups, unknown }) {
                 This list has its own scale.${unknown.length ? ` Not in the list of CBS: ${escapeHtml(unknown.slice(0, 12).join(', '))}${
         unknown.length > 12 ? ` and ${unknown.length - 12} more` : ''}.` : ''}</p>
             ${list(rows.slice(0, IMPACT_NEIGHBOURHOODS))}
-            ${rest.length ? `<details class="more"><summary>${rest.length} more neighbourhoods</summary>${list(rest)}</details>` : ''}
+            ${rest.length ? `<details class="more"><summary>${rest.length} more neighbourhoods${empty ? `, ${empty} without gas data` : ''}</summary>${list(rest)}</details>` : ''}
         </div>`;
 }
 
@@ -190,7 +204,7 @@ function impactMarkup(result, lists, neighbourhoods, earlier = null) {
     const before = new Map((earlier?.supply_areas || []).map((area) => [area.supply_area_id, area]));
     const scale = impactScale([...areas, ...before.values()], known);
     return {
-        summary: `${impactPolicyMarkup(result, earlier)}${impactReadingMarkup(known)}${electrificationDataNotes(result)}`,
+        summary: `${electrificationMissingMarkup(result)}${impactPolicyMarkup(result, earlier)}${impactReadingMarkup(known)}${electrificationDataNotes(result)}`,
         stations: `${areas.length ? `<p class="electrification-note">All stations use the same scale: a full bar is
             ${electrificationNumber(scale, scale < 1 ? 1 : 0)} MW.</p>` : ''}${areas.map((area, index) => impactStationMarkup(
         area, known[index], scale, result, before.get(area.supply_area_id), earlier)).join('')}${
