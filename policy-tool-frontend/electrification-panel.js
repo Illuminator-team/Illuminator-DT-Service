@@ -49,6 +49,8 @@ function updateElectrificationControls() {
             ? `Not available for ${electrificationRegion.title} yet` : '';
         button.setAttribute('aria-pressed', String(view === electrificationView));
     });
+    // One view is no choice.
+    electrificationElement('views').hidden = electrificationViews.length < 2;
     document.querySelectorAll('[data-electrification-winter]').forEach((button) => {
         button.setAttribute('aria-pressed', String(button.dataset.electrificationWinter === electrificationWinter));
     });
@@ -161,6 +163,10 @@ function electrificationWindNote(result) {
     return shown.length ? ` ${shown.join(', ')}: ${note.text}` : '';
 }
 
+// Why this region shows no station loads; not when the server does send them.
+const showsElectrificationLoadNote = (areas) => Boolean(electrificationRegion.loadNote)
+    && !areas.some((area) => area.series || area.congestion);
+
 function electrificationLimitsMarkup(result) {
     const year = result.provenance.load_year;
     const weather = !result.winter ? `The heat demand follows the weather of ${year}, a mild year, with one fixed COP: in a cold winter the peak is
@@ -171,7 +177,8 @@ function electrificationLimitsMarkup(result) {
         ? `, and the load before the change keeps the weather of ${year}` : ''}.`
             : `The heat demand follows the weather of ${year}, a mild year. In a cold winter the peak is higher.`;
     return `<p class="electrification-warning">Transformers and cables in the neighbourhoods are not assessed; they can be
-        full earlier than the station. ${weather}${escapeHtml(electrificationWindNote(result))}</p>`;
+        full earlier than the station. ${weather}${escapeHtml(electrificationWindNote(result))}</p>
+        ${showsElectrificationLoadNote(result.supply_areas) ? `<p class="electrification-note">${escapeHtml(electrificationRegion.loadNote)}</p>` : ''}`;
 }
 
 // The map shows the standard use, the scenario the use in the weather of one year.
@@ -328,8 +335,7 @@ function electrificationAreaMarkup(area, chosenWinter = null) {
     const total = electrificationRegion.areaPostcodes?.[area.supply_area_id];
     const year = area.winters?.find((winter) => winter.winter_id === chosenWinter)?.weather_year;
     const stationNote = electrificationRegion.stationNotes?.[area.supply_area_id];
-    const missing = area.station_status !== 'no_station_series' ? '' : stationNote?.missing
-        ? `<p class="electrification-warning">${escapeHtml(stationNote.missing)}</p>`
+    const missing = area.station_status !== 'no_station_series' || showsElectrificationLoadNote([area]) ? ''
         : '<p class="electrification-note">Heat results only: there is no modelled station load for this supply area.</p>';
     return `
         <section class="station">
@@ -351,6 +357,16 @@ function electrificationAreaMarkup(area, chosenWinter = null) {
 }
 
 const electrificationWaitingLists = new Map();
+function electrificationNeededMarkup(list) {
+    if (!list) return '<p class="electrification-note">Capacity needed according to the grid operator: not in our data.</p>';
+    if (list.needed == null || list.present == null) {
+        return '<p class="electrification-note">Capacity needed according to the grid operator: not published.</p>';
+    }
+    return `<p class="${list.needed >= list.present ? 'electrification-warning' : 'electrification-note'}">Capacity needed according to the grid operator:
+        ${electrificationNumber(list.needed)} MW, with ${electrificationNumber(list.present)} MW present (${escapeHtml(list.year)}). The needed capacity
+        includes contracts that may not be fully used yet; it is not a measured load.</p>`;
+}
+
 function electrificationWaitingMarkup(list) {
     // Silence would read as "no waiting list".
     if (list?.mw == null) {
@@ -360,11 +376,11 @@ function electrificationWaitingMarkup(list) {
     return `<p class="electrification-warning">Waiting list for more electricity use:
         ${electrificationNumber(list.mw, 1)} MW, ${electrificationNumber(list.requests)} requests (${escapeHtml(list.year)}).
         Expected to be solved in ${escapeHtml(list.solved || 'an unknown year')} by the grid operator and
-        ${escapeHtml(list.solvedTennet || 'an unknown year')} by TenneT. A load below the capacity does not mean that there is
-        room for new connections.</p>`;
+        ${escapeHtml(list.solvedTennet || 'an unknown year')} by TenneT. A small added peak, or needed capacity below the present
+        capacity, does not mean that there is room for new connections.</p>`;
 }
 
-// The waiting list comes from the capacity map layer, so the card and the layer always agree.
+// The needed capacity and the waiting list come from the capacity map layer, so the card and the layer always agree.
 function showElectrificationWaitingLists() {
     document.querySelectorAll('[data-waiting-list]').forEach(async (box) => {
         const id = box.dataset.waitingList;
@@ -372,11 +388,12 @@ function showElectrificationWaitingLists() {
             electrificationWaitingLists.set(id, ElectrificationScenario.loadWaitingList(fetch, id));
         }
         try {
-            box.innerHTML = electrificationWaitingMarkup(await electrificationWaitingLists.get(id));
+            const list = await electrificationWaitingLists.get(id);
+            box.innerHTML = electrificationNeededMarkup(list) + electrificationWaitingMarkup(list);
         } catch (error) {
             console.warn('Waiting list failed to load:', error);
             electrificationWaitingLists.delete(id);
-            box.innerHTML = '<p class="electrification-note">The waiting list of this station could not be loaded.</p>';
+            box.innerHTML = '<p class="electrification-note">The needed capacity and the waiting list of this station could not be loaded.</p>';
         }
     });
 }
@@ -505,7 +522,7 @@ function renderElectrificationResult(result) {
         ? electrificationLimitsMarkup(result) + result.supply_areas
             .map((area) => electrificationAreaMarkup(area, result.winter?.winter_id)).join('') : '';
     showElectrificationWaitingLists();
-    electrificationElement('sources').innerHTML = `${synthetic}Model year of the station load: ${escapeHtml(result.provenance.load_year)}.
+    electrificationElement('sources').innerHTML = `${synthetic}${station ? `Model year of the station load: ${escapeHtml(result.provenance.load_year)}.` : ''}
         Added load is before grid losses.${station}${limits}
         ${escapeHtml(electrificationRegion.note || '')}`;
     // Keep the chosen chart when only the numbers changed.

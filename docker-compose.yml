@@ -460,8 +460,9 @@ services:
       # Other regions of the dashboard. A missing package disables only its own region.
       SCENARIO_REGION_PACKAGES: delft=/app/data/scenario-packages/delft-2023-3
       # Most detailed view the server releases: added_load, metrics or full. The last two make
-      # modelled station load public. Lower it to withdraw them; the page follows by itself.
-      SCENARIO_MAX_VIEW: full
+      # modelled station load public. Not released until the loads agree with the figures of the grid operator;
+      # the page follows by itself, and says why in `loadNote` of regions.js.
+      SCENARIO_MAX_VIEW: added_load
     volumes:
       - scenario-packages:/app/data/scenario-packages:ro
     mem_limit: 1g
