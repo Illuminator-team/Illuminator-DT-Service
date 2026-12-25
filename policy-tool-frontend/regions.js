@@ -30,6 +30,10 @@
             loadNote: 'Station loads are not shown, because our model does not agree well enough with the figures of the grid'
                 + ' operator yet. In the areas of Alkmaar, Heiloo and Oudorp it is 7 to 21% too low, and at the'
                 + ' Boekelermeer business park it is much too high.',
+            // Above the station loads on a server that does release them.
+            loadWarning: "For inspection only. The modelled station loads do not agree well enough with the grid operator's"
+                + ' figures: 7 to 21% too low in the areas of Alkmaar, Heiloo and Oudorp, much too high at the Boekelermeer.',
+            neighbourhoods: 'data/alkmaar_neighbourhoods.json',
             stationNotes: Object.freeze({
                 'OS OUDORP 10-1i': Object.freeze({
                     always: 'On the newest capacity map (December 2026) most of the Boekelermeer belongs to OS HEILOO 10-1i.'
@@ -64,8 +68,10 @@
                 + ' (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)',
             pc6: Object.freeze({ typeName: 'delft_pc6_energy', fallback: 'data/delft_energy_map.geojson' }),
             groups: 'data/delft_groups.json',
+            neighbourhoods: 'data/delft_neighbourhoods.json',
+            impactNote: 'In Voorhof and Buitenhof the added load is too low: homes with a shared gas boiler are missing in the data.',
             pc6Coverage: 'Not all of Delft: only the 1.180 postcodes in the supply areas of the stations Delft 3, 6 and 7.',
-            note: 'Sources: Stedin open data (1 January 2026, CC BY 4.0), BAG, CBS, capacity map of Netbeheer Nederland.',
+            note: 'Sources: Stedin open data (1 January 2026, CC BY 4.0), BAG, CBS; supply areas of the stations: capacity map of Netbeheer Nederland.',
             noGasNote: 'In Delft this can also mean that the gas use is unknown, so the added load can be too low.',
             // Questions about the data that are still open; shown above the results.
             openPoints: Object.freeze([

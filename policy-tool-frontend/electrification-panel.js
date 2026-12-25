@@ -13,6 +13,9 @@ let electrificationChart = null;
 let electrificationResult = null;
 let electrificationViews = [];
 let electrificationView = 'full';
+// Policy 1 of view D: the sliders at the moment that the user started to compare.
+let electrificationPinned = null;
+let electrificationMaxGroups = 0;
 // The winters of the server, and the one that all figures and charts follow.
 let electrificationWinters = [];
 let electrificationWinter = null;
@@ -44,13 +47,13 @@ function updateElectrificationControls() {
     electrificationElement('empty').hidden = names.length > 0;
     document.querySelectorAll('[data-electrification-view]').forEach((button) => {
         const view = button.dataset.electrificationView;
-        button.disabled = !electrificationViews.includes(view);
-        button.title = button.disabled && electrificationViews.length
-            ? `Not available for ${electrificationRegion.title} yet` : '';
+        button.hidden = !electrificationViews.includes(view);
         button.setAttribute('aria-pressed', String(view === electrificationView));
     });
     // One view is no choice.
     electrificationElement('views').hidden = electrificationViews.length < 2;
+    // View D always shows every winter.
+    electrificationElement('winter-choice').hidden = electrificationWinters.length < 2 || electrificationView === 'impact';
     document.querySelectorAll('[data-electrification-winter]').forEach((button) => {
         button.setAttribute('aria-pressed', String(button.dataset.electrificationWinter === electrificationWinter));
     });
@@ -62,7 +65,6 @@ function showElectrificationWinters() {
     electrificationElement('winters').innerHTML = electrificationWinters.map(({ id, year }) => (
         `<button type="button" data-electrification-winter="${escapeHtml(id)}">${escapeHtml(electrificationWinterName(id, year))}</button>`
     )).join('');
-    electrificationElement('winter-choice').hidden = electrificationWinters.length < 2;
 }
 
 function hideElectrificationResult() {
@@ -164,8 +166,12 @@ function electrificationWindNote(result) {
 }
 
 // Why this region shows no station loads; not when the server does send them.
-const showsElectrificationLoadNote = (areas) => Boolean(electrificationRegion.loadNote)
-    && !areas.some((area) => area.series || area.congestion);
+const showsElectrificationLoadNote = (areas, view) => Boolean(electrificationRegion.loadNote)
+    && !(view && view !== 'added_load') && !areas.some((area) => area.series || area.congestion);
+
+// Above everything else in the views with a station load.
+const electrificationLoadWarning = (result) => (electrificationRegion.loadWarning && result.view !== 'added_load'
+    ? `<p class="electrification-warning"><b>${escapeHtml(electrificationRegion.loadWarning)}</b></p>` : '');
 
 function electrificationLimitsMarkup(result) {
     const year = result.provenance.load_year;
@@ -178,7 +184,7 @@ function electrificationLimitsMarkup(result) {
             : `The heat demand follows the weather of ${year}, a mild year. In a cold winter the peak is higher.`;
     return `<p class="electrification-warning">Transformers and cables in the neighbourhoods are not assessed; they can be
         full earlier than the station. ${weather}${escapeHtml(electrificationWindNote(result))}</p>
-        ${showsElectrificationLoadNote(result.supply_areas) ? `<p class="electrification-note">${escapeHtml(electrificationRegion.loadNote)}</p>` : ''}`;
+        ${showsElectrificationLoadNote(result.supply_areas, result.view) ? `<p class="electrification-note">${escapeHtml(electrificationRegion.loadNote)}</p>` : ''}`;
 }
 
 // The map shows the standard use, the scenario the use in the weather of one year.
@@ -201,6 +207,21 @@ function electrificationEfficiencyMarkup(result) {
         ${electrificationNumber(winter.outdoor_c_at_peak)} °C.</p>`;
 }
 
+// Above the figures when a large part of the selection is missing in them.
+function electrificationMissingMarkup({ postcodes_selected: selected, postcodes_with_gas_data: known }) {
+    const missing = selected - known;
+    return missing >= 0.1 * selected && missing > 0 ? `<p class="electrification-warning"><b>${electrificationNumber(missing)} of
+        ${electrificationNumber(selected)} selected postcodes have no data; the added load is too low.</b></p>` : '';
+}
+
+// Which selected postcodes count as zero or not at all.
+function electrificationDataNotes(result) {
+    const excluded = ElectrificationScenario.excludedSummary(result.excluded);
+    const noGas = ElectrificationScenario.noGasSummary(result.flagged, result.postcodes_selected);
+    return `${noGas ? `<p class="electrification-warning">${escapeHtml(noGas)} ${escapeHtml(electrificationRegion.noGasNote || '')}</p>` : ''}
+        ${excluded.length ? `<p class="electrification-note">Limited data: ${escapeHtml(excluded.join('; '))}.</p>` : ''}`;
+}
+
 function electrificationHeatMarkup(result) {
     const heat = result.heat;
     const saved = heat.gas_use_m3_before - heat.gas_use_m3_after;
@@ -214,7 +235,7 @@ function electrificationHeatMarkup(result) {
             ${leftOut ? `<p class="electrification-note">${leftOut}</p>` : ''}</div>`;
     }
     const period = result.winter ? `in the weather of ${result.winter.weather_year}` : 'per year';
-    return `
+    return `${electrificationMissingMarkup(result)}
         <div class="tiles">
             <div class="tile"><span>Gas saved</span>
                 <strong>${electrificationNumber(saved)}</strong><small>m³ ${period}</small></div>
@@ -243,8 +264,8 @@ function electrificationBadge(area, chosenWinter) {
     const badges = {
         above: ['critical', '▲', 'Modelled load above capacity'],
         can: ['critical', '▲', 'Can go above capacity in a cold winter'],
-        depends: ['warning', '◆', 'Around the capacity'],
-        within: ['neutral', '●', 'Modelled load below capacity']
+        // Nothing for a load below the capacity: the model can be too low, so that would be no reassurance.
+        depends: ['warning', '◆', 'Around the capacity']
     };
     if (!badges[state]) return '';
     const [tone, icon, text] = badges[state];
@@ -325,7 +346,7 @@ function electrificationWintersMarkup(area, chosen) {
         : 'The status above is for the mild winter. Choose the cold winter to include a cold spell.'}</p>` : ''}`;
 }
 
-function electrificationAreaMarkup(area, chosenWinter = null) {
+function electrificationAreaMarkup(area, chosenWinter = null, view = null) {
     const share = area.added_peak_pct_of_limit === null
         ? '' : `<small>${area.added_peak_pct_of_limit > 0 && area.added_peak_pct_of_limit < 1 ? 'less than 1'
             : electrificationNumber(area.added_peak_pct_of_limit)}% of the capacity</small>`;
@@ -335,7 +356,7 @@ function electrificationAreaMarkup(area, chosenWinter = null) {
     const total = electrificationRegion.areaPostcodes?.[area.supply_area_id];
     const year = area.winters?.find((winter) => winter.winter_id === chosenWinter)?.weather_year;
     const stationNote = electrificationRegion.stationNotes?.[area.supply_area_id];
-    const missing = area.station_status !== 'no_station_series' || showsElectrificationLoadNote([area]) ? ''
+    const missing = area.station_status !== 'no_station_series' || showsElectrificationLoadNote([area], view) ? ''
         : '<p class="electrification-note">Heat results only: there is no modelled station load for this supply area.</p>';
     return `
         <section class="station">
@@ -381,18 +402,26 @@ function electrificationWaitingMarkup(list) {
 }
 
 // The needed capacity and the waiting list come from the capacity map layer, so the card and the layer always agree.
+// Undefined when loading failed; the next result tries again.
+async function electrificationWaitingList(id) {
+    if (!electrificationWaitingLists.has(id)) {
+        electrificationWaitingLists.set(id, ElectrificationScenario.loadWaitingList(fetch, id));
+    }
+    try {
+        return await electrificationWaitingLists.get(id);
+    } catch (error) {
+        console.warn('Waiting list failed to load:', error);
+        electrificationWaitingLists.delete(id);
+        return undefined;
+    }
+}
+
 function showElectrificationWaitingLists() {
     document.querySelectorAll('[data-waiting-list]').forEach(async (box) => {
-        const id = box.dataset.waitingList;
-        if (!electrificationWaitingLists.has(id)) {
-            electrificationWaitingLists.set(id, ElectrificationScenario.loadWaitingList(fetch, id));
-        }
-        try {
-            const list = await electrificationWaitingLists.get(id);
+        const list = await electrificationWaitingList(box.dataset.waitingList);
+        if (list !== undefined) {
             box.innerHTML = electrificationNeededMarkup(list) + electrificationWaitingMarkup(list);
-        } catch (error) {
-            console.warn('Waiting list failed to load:', error);
-            electrificationWaitingLists.delete(id);
+        } else {
             box.innerHTML = '<p class="electrification-note">The needed capacity and the waiting list of this station could not be loaded.</p>';
         }
     });
@@ -514,13 +543,13 @@ function renderElectrificationResult(result) {
     const limitSources = [...new Set(result.supply_areas.filter((area) => area.limit)
         .map((area) => area.limit.source))];
     const limits = limitSources.length ? ` Capacity: ${escapeHtml(limitSources.join(', '))}.` : '';
-    electrificationElement('summary').innerHTML = electrificationHeatMarkup(result);
+    electrificationElement('summary').innerHTML = electrificationLoadWarning(result) + electrificationHeatMarkup(result);
     const complete = hasElectrificationResult(result);
     electrificationElement('chart-card').hidden = !complete;
     electrificationElement('sources').hidden = !complete;
     electrificationElement('stations').innerHTML = complete
         ? electrificationLimitsMarkup(result) + result.supply_areas
-            .map((area) => electrificationAreaMarkup(area, result.winter?.winter_id)).join('') : '';
+            .map((area) => electrificationAreaMarkup(area, result.winter?.winter_id, result.view)).join('') : '';
     showElectrificationWaitingLists();
     electrificationElement('sources').innerHTML = `${synthetic}${station ? `Model year of the station load: ${escapeHtml(result.provenance.load_year)}.` : ''}
         Added load is before grid losses.${station}${limits}
@@ -540,14 +569,77 @@ function renderElectrificationResult(result) {
     if (complete) renderElectrificationChart();
 }
 
+let electrificationNeighbourhoods = null;
+async function loadElectrificationNeighbourhoods() {
+    if (!electrificationRegion.neighbourhoods || !electrificationMaxGroups) return [];
+    electrificationNeighbourhoods ??= requestElectrificationNeighbourhoods();
+    try {
+        return await electrificationNeighbourhoods;
+    } catch (error) {
+        console.warn('Neighbourhoods failed to load:', error);
+        electrificationNeighbourhoods = null;
+        return [];
+    }
+}
+
+async function requestElectrificationNeighbourhoods() {
+    const response = await fetch(electrificationRegion.neighbourhoods);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return (await response.json()).neighbourhoods;
+}
+
+// View D: the policy, the policy it is compared with, and the figures of the grid operator. Null for an old input.
+async function runElectrificationImpact(settings, input) {
+    const own = [...electrificationSelection].map(ElectrificationScenario.normalizePostcode);
+    const base = { ...settings, view: 'added_load', winter: electrificationWinters[0]?.id };
+    const pinned = electrificationPinned;
+    const parts = impactGroups(pinned ? [] : await loadElectrificationNeighbourhoods(), own);
+    if (input !== electrificationInput) return null;
+    const groups = parts.groups.length > 1 && parts.groups.length <= electrificationMaxGroups ? parts.groups : null;
+    const result = await ElectrificationScenario.run(fetch, ElectrificationScenario.buildRequest(own, { ...base, groups }));
+    // One after the other: the server runs only a few scenarios at the same time.
+    const earlier = pinned && input === electrificationInput ? await ElectrificationScenario.run(
+        fetch, ElectrificationScenario.buildRequest(own, { ...base, ...pinned })
+    ) : null;
+    const ids = result.supply_areas.map((area) => area.supply_area_id);
+    const lists = new Map(await Promise.all(ids.map(async (id) => [id, await electrificationWaitingList(id)])));
+    return input === electrificationInput ? { result, earlier, lists, parts } : null;
+}
+
+function renderElectrificationImpact({ result, earlier, lists, parts }) {
+    hideElectrificationResult();
+    const complete = hasElectrificationResult(result);
+    const { summary, stations, sources } = complete ? impactMarkup(result, lists, parts, earlier)
+        : { summary: electrificationHeatMarkup(result), stations: '', sources: '' };
+    electrificationElement('summary').innerHTML = summary;
+    electrificationElement('stations').innerHTML = stations;
+    electrificationElement('sources').innerHTML = sources;
+    electrificationElement('sources').hidden = !complete;
+    electrificationElement('chart-card').hidden = true;
+    electrificationElement('output').hidden = false;
+    electrificationElement('output').dataset.state = 'current';
+}
+
+const electrificationSliders = () => ({
+    fraction: Number(electrificationElement('fraction').value) / 100, cop: Number(electrificationElement('cop').value)
+});
+
 async function runElectrificationScenario() {
     clearTimeout(electrificationTimer);
     const input = electrificationInput;
     setElectrificationStatus('Calculating…', 'loading');
     try {
+        if (electrificationView === 'impact') {
+            const answer = await runElectrificationImpact(
+                { ...electrificationSliders(), region: electrificationRegion.scenarioRegion }, input
+            );
+            if (!answer) return;
+            setElectrificationStatus();
+            renderElectrificationImpact(answer);
+            return;
+        }
         const body = ElectrificationScenario.buildRequest(electrificationSelection, {
-            fraction: Number(electrificationElement('fraction').value) / 100,
-            cop: Number(electrificationElement('cop').value),
+            ...electrificationSliders(),
             view: electrificationView,
             region: electrificationRegion.scenarioRegion,
             winter: electrificationWinter
@@ -606,6 +698,12 @@ async function initializeElectrificationPanel(onSelectionChange) {
     window.addEventListener('pageshow', updateElectrificationLabels);
     updateElectrificationLabels();
     electrificationElement('retry').addEventListener('click', runElectrificationScenario);
+    electrificationElement('summary').addEventListener('click', (event) => {
+        const button = event.target.closest('[data-impact-compare]');
+        if (!button) return;
+        electrificationPinned = button.dataset.impactCompare === 'start' ? electrificationSliders() : null;
+        electrificationInputChanged();
+    });
     electrificationElement('chart-select').addEventListener('change', renderElectrificationChart);
     document.querySelectorAll('[data-electrification-view]').forEach((button) => {
         button.addEventListener('click', () => {
@@ -636,6 +734,7 @@ async function initializeElectrificationPanel(onSelectionChange) {
         );
         electrificationWinters = ElectrificationScenario.allowedWinters(metadata, electrificationRegion.scenarioRegion);
         electrificationWinter = electrificationWinters[0]?.id ?? null;
+        electrificationMaxGroups = ElectrificationScenario.maxGroups(metadata, electrificationRegion.scenarioRegion);
         showElectrificationWinters();
     } catch (error) {
         console.warn('Electrification scenario metadata failed:', error);
@@ -648,6 +747,8 @@ async function initializeElectrificationPanel(onSelectionChange) {
     if (!electrificationViews.includes(electrificationView)) {
         electrificationView = electrificationViews[electrificationViews.length - 1];
     }
+    // View D needs no more from the server than the added load of each winter.
+    if (electrificationWinters.length) electrificationViews = [...electrificationViews, 'impact'];
     // Postcodes may have been picked while the metadata was loading.
     electrificationInputChanged();
 }
