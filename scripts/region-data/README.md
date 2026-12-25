@@ -89,3 +89,16 @@ python make_large_users.py profiles/alkmaar/index.json verbruiksdata-kv-2026.csv
 - A rest below 15% of the small connections or below 100 MWh is written as 0 and shown as "little or none".
 - `alkmaar_large_sites.json` is collected by hand from public sources, with a source per place. It is not complete.
   The transformer rooms come from the station function in the open grid data of Liander.
+
+## Neighbourhoods
+
+`make_neighbourhoods.py` makes `alkmaar_neighbourhoods.json` and `delft_neighbourhoods.json`, the CBS neighbourhoods with
+their postcodes for view D of the scenario:
+
+```sh
+python make_neighbourhoods.py pc6hnr20260801_gwb.zip 0361 alkmaar_neighbourhoods.json 2024-cbs-pc6huisnr20240801_buurt.zip
+```
+
+Source: CBS, [edition 2026](https://www.cbs.nl/nl-nl/maatwerk/2026/38/buurt-wijk-en-gemeente-2026-voor-postcode-huisnummer)
+(CC BY 4.0). The edition of 2024 only adds postcodes that no longer exist but are still in the energy data. 1813BN and
+1822KM are in neither; the page names them when they are selected.
