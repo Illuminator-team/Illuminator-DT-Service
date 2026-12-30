@@ -204,6 +204,7 @@ test('a card never stays silent about a waiting list that is not in the data', (
     assert.match(evaluate('electrificationWaitingMarkup({ mw: null })'), /not in our data/);
     assert.match(evaluate('electrificationWaitingMarkup({ mw: 0 })'), /0 MW/);
     assert.match(evaluate("electrificationWaitingMarkup({ mw: 5.2, requests: 15, year: '2026' })"), /5,2 MW, 15 requests/);
+    assert.match(evaluate("electrificationWaitingMarkup({ mw: 5.2, requests: 1, year: '2026' })"), /5,2 MW, 1 request \(/);
 });
 
 test('a card shows the needed capacity of the grid operator, with a warning when the station is full', () => {
@@ -468,6 +469,17 @@ test('the neighbourhoods are ranked, and their postcodes are the selection', () 
     const { stations } = impactPage(impactResult([impactArea('A', 3000)], { groups: [group('BU1', 1000), group('BU2', 2000)] }), [['A', FULL]], parts);
     assert.ok(stations.indexOf('Two') < stations.indexOf('One'));
     assert.match(stations, /do not have to add up to the station.*Not in the list of CBS: 1899ZZ/);
+    assert.doesNotMatch(stations, /without a known station/);
+    const loose = impactPage(impactResult([impactArea('A', 3000)], { groups: [group('BU1', 1000), group('BU2', 2000)],
+        excluded: [{ pc6: '1811AC', reason: 'no_published_supply_area' }] }), [['A', FULL]], parts);
+    assert.match(loose.stations, /Postcodes without a known station count here, but not for a station\./);
+    // The first eight are shown; one more is not "1 more neighbourhoods".
+    for (const [count, text] of [[9, /<summary>1 more neighbourhood<\/summary>/], [10, /<summary>2 more neighbourhoods<\/summary>/]]) {
+        const many = Array.from({ length: count }, (_, i) => ({ id: `B${i}`, name: `N${i}`, postcodes: ['1811AA'] }));
+        const page = impactPage(impactResult([impactArea('A', 3000)], { groups: many.map(({ id }, i) => group(id, 1000 + i)) }), [['A', FULL]],
+            { groups: many, unknown: [] });
+        assert.match(page.stations, text);
+    }
 });
 
 test('views with a station load start with a warning, and a load below the capacity gets no reassuring badge', () => {

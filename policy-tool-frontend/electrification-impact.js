@@ -55,7 +55,7 @@ function impactOperatorMarkup(list, scale) {
     // Silence would read as "no waiting list".
     const waiting = list?.mw == null
         ? impactMissing('Waiting list', `${list === undefined ? unknown : 'Not in our data'}. There can be one.`)
-        : impactBar(`Waiting list<small>${electrificationNumber(list.requests)} requests</small>`, list.mw,
+        : impactBar(`Waiting list<small>${electrificationCount(list.requests, 'request')}</small>`, list.mw,
             `${electrificationNumber(list.mw, 1)} MW`, 'queue', scale);
     const notes = [
         list?.present != null && list.needed < list.present
@@ -185,15 +185,16 @@ function impactNeighbourhoodsMarkup(result, { groups, unknown }) {
         .map((row) => impactNeighbourhoodRow(row, rows[0].peak / 1000)).join('')}</div>`;
     const rest = rows.slice(IMPACT_NEIGHBOURHOODS);
     const empty = rest.filter((row) => !row.postcodes_with_gas_data).length;
+    const noStation = result.excluded.some(({ reason }) => reason === 'no_published_supply_area');
     return `
         <div class="card">
             <h4>Which neighbourhoods add most</h4>
             <p class="electrification-note">Added peak in the ${escapeHtml(electrificationWinterName(id, year).toLowerCase())}, only the selected
                 postcodes. Neighbourhoods can peak at different moments, so they do not have to add up to the station.
-                This list has its own scale.${unknown.length ? ` Not in the list of CBS: ${escapeHtml(unknown.slice(0, 12).join(', '))}${
+                This list has its own scale.${noStation ? ' Postcodes without a known station count here, but not for a station.' : ''}${unknown.length ? ` Not in the list of CBS: ${escapeHtml(unknown.slice(0, 12).join(', '))}${
         unknown.length > 12 ? ` and ${unknown.length - 12} more` : ''}.` : ''}</p>
             ${list(rows.slice(0, IMPACT_NEIGHBOURHOODS))}
-            ${rest.length ? `<details class="more"><summary>${rest.length} more neighbourhoods${empty ? `, ${empty} without gas data` : ''}</summary>${list(rest)}</details>` : ''}
+            ${rest.length ? `<details class="more"><summary>${electrificationCount(rest.length, 'more neighbourhood')}${empty ? `, ${empty} without gas data` : ''}</summary>${list(rest)}</details>` : ''}
         </div>`;
 }
 
