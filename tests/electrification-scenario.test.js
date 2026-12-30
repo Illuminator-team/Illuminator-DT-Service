@@ -289,7 +289,7 @@ test('a station shows both winters side by side, and nothing about them from an 
     const markup = evaluate(`electrificationWintersMarkup(${JSON.stringify(area)}, 'cold')`);
     assert.match(markup, /data-chosen="true">Cold winter \(2012\)<\/th><th>Mild winter \(2023\)/);
     assert.match(markup, /230<\/td><td>100/);
-    assert.match(markup, /about 30<\/td><td>0/);
+    assert.match(markup, /about 30<\/td><td>none in the model/);
     assert.equal(evaluate('electrificationWintersMarkup({})'), '');
 });
 
@@ -474,10 +474,10 @@ test('views with a station load start with a warning, and a load below the capac
     const { REGIONS } = require('../policy-tool-frontend/regions.js');
     const { evaluate } = panelContext();
     evaluate(`electrificationRegion.loadWarning = ${JSON.stringify(REGIONS.alkmaar.loadWarning)}; electrificationRegion.loadNote = 'x';`);
-    assert.match(evaluate("electrificationLoadWarning({ view: 'full' })"), /For inspection only/);
+    assert.match(evaluate("electrificationLoadWarning({ view: 'full' })"), /Do not use the modelled station loads and hours for decisions/);
     assert.equal(evaluate("electrificationLoadWarning({ view: 'added_load' })"), '');
     const area = (hours) => JSON.stringify({ congestion: [{ after: { hours } }] });
-    assert.equal(evaluate(`electrificationBadge(${area(0)}, null)`), '');
+    assert.match(evaluate(`electrificationBadge(${area(0)}, null)`), /data-tone="neutral".*No conclusion from our model/);
     assert.match(evaluate(`electrificationBadge(${area(3)}, null)`), /above capacity/);
     // A station without a load in the package says so in these views.
     assert.equal(evaluate("showsElectrificationLoadNote([{}], 'full')"), false);
@@ -510,4 +510,51 @@ test('a large missing part of the selection is named above the figures in every 
     assert.equal(missing(1, 1), '');
     const { summary } = impactPage(impactResult([impactArea('A', 3000)], { postcodes_selected: 266, postcodes_with_gas_data: 96 }), [['A', FULL]]);
     assert.ok(summary.indexOf('170 of 266') > 0 && summary.indexOf('170 of 266') < summary.indexOf('Your policy'));
+});
+
+test('no hours above the capacity never reads as room on the station', () => {
+    const { evaluate } = panelContext();
+    const show = (before, after) => {
+        const figures = (hours) => ({ hours, energy_mwh: hours, max_overload_mw: hours, max_overload_pct_of_limit: hours });
+        const item = { limit_mw: 40, power_factor: 1, before: figures(before), after: figures(after) };
+        return evaluate(`electrificationCongestionMarkup(${JSON.stringify({ congestion: [item, item], winters: [] })}, 'mild')`)
+            .replace(/\s+/g, ' ');
+    };
+    assert.match(show(0, 0), /<strong>none in the model<\/strong>/);
+    assert.match(show(0, 0), /does not mean that there is room: the modelled load can be too low/);
+    assert.match(show(0, 12), /<strong>none in the model → about 12<\/strong>/);
+    assert.doesNotMatch(show(0, 12), /there is room/);
+    assert.match(show(30, 60), /<strong>about 30 → about 60<\/strong>.*above its capacity in the model before any change/);
+    assert.doesNotMatch(show(0, 0), /Hours above capacity<\/th><td>0</);
+});
+
+test('the page opens with the added load, also when the server releases the station loads', () => {
+    assert.equal(panelContext().evaluate('electrificationView'), 'added_load');
+});
+
+test('the status of the grid operator stands above our own load, and our load below the capacity is no conclusion', () => {
+    const { evaluate } = panelContext();
+    const figures = (hours) => ({ hours, energy_mwh: 0, max_overload_mw: 0, max_overload_pct_of_limit: 0 });
+    const area = {
+        supply_area_id: 'A', postcodes_included: 1, postcodes_in_area: 2, added_peak_kw: 5, added_electricity_kwh: 5,
+        added_peak_pct_of_limit: 1, limit: { value: 40, year: 2026 }, station_status: 'available',
+        congestion: [{ limit_mw: 40, power_factor: 1, before: figures(0), after: figures(0) }]
+    };
+    const markup = evaluate(`electrificationAreaMarkup(${JSON.stringify(area)}, null, 'metrics')`);
+    assert.ok(markup.indexOf('data-waiting-list') < markup.indexOf('Our modelled load'));
+    assert.match(markup, /No conclusion from our model/);
+    assert.match(evaluate('electrificationOperatorBadge({ present: 40, needed: 40, mw: 5 })'), /No capacity left in the grid operator/);
+});
+
+test('the reason for hidden loads is gone once the server releases them, and Oudorp keeps its own', () => {
+    const { REGIONS } = require('../policy-tool-frontend/regions.js');
+    const { evaluate } = panelContext();
+    evaluate(`electrificationRegion.loadNote = 'Station loads are not shown';
+        electrificationRegion.stationNotes = ${JSON.stringify(REGIONS.alkmaar.stationNotes)};`);
+    evaluate("electrificationViews = ['added_load', 'impact']");
+    assert.equal(evaluate("showsElectrificationLoadNote([{}], 'added_load')"), true);
+    evaluate("electrificationViews = ['added_load', 'metrics', 'full', 'impact']");
+    assert.equal(evaluate("showsElectrificationLoadNote([{}], 'added_load')"), false);
+    const oudorp = { supply_area_id: 'OS OUDORP 10-2i', station_status: 'no_station_series', limit: null, added_peak_pct_of_limit: null };
+    assert.match(evaluate(`electrificationAreaMarkup(${JSON.stringify(oudorp)}, null, 'full')`), /far too much electricity use at the Boekelermeer/);
 });

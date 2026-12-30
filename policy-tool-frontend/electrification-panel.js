@@ -12,7 +12,8 @@ let electrificationChanged = () => {};
 let electrificationChart = null;
 let electrificationResult = null;
 let electrificationViews = [];
-let electrificationView = 'full';
+// The added load does not depend on the station loads, so the page opens with it.
+let electrificationView = 'added_load';
 // Policy 1 of view D: the sliders at the moment that the user started to compare.
 let electrificationPinned = null;
 let electrificationMaxGroups = 0;
@@ -165,8 +166,9 @@ function electrificationWindNote(result) {
     return shown.length ? ` ${shown.join(', ')}: ${note.text}` : '';
 }
 
-// Why this region shows no station loads; not when the server does send them.
+// Why this region shows no station loads; not when the server does release them, also not in a view without them.
 const showsElectrificationLoadNote = (areas, view) => Boolean(electrificationRegion.loadNote)
+    && !electrificationViews.some((name) => name === 'metrics' || name === 'full')
     && !(view && view !== 'added_load') && !areas.some((area) => area.series || area.congestion);
 
 // Above everything else in the views with a station load.
@@ -264,11 +266,11 @@ function electrificationBadge(area, chosenWinter) {
     const badges = {
         above: ['critical', '▲', 'Modelled load above capacity'],
         can: ['critical', '▲', 'Can go above capacity in a cold winter'],
-        // Nothing for a load below the capacity: the model can be too low, so that would be no reassurance.
+        // Below the capacity is no reassurance, because the model can be too low.
         depends: ['warning', '◆', 'Around the capacity']
     };
-    if (!badges[state]) return '';
-    const [tone, icon, text] = badges[state];
+    if (state === null) return '';
+    const [tone, icon, text] = badges[state] ?? ['neutral', '?', 'No conclusion from our model'];
     return `<span class="badge" data-tone="${tone}"><span aria-hidden="true">${icon}</span> ${text}</span>`;
 }
 
@@ -298,6 +300,18 @@ function electrificationPeakMarkup(area, chosenWinter) {
         <div class="peak">${bar('Before', electrificationHighestLoad({ max_after_mw: before }), 'before')}${bar('After', after, 'after')}</div>`;
 }
 
+// A bare 0 reads as "there is room", but the model can be too low.
+const electrificationHours = (hours) => (hours > 0 ? ElectrificationScenario.roundedHours(hours) : 'none in the model');
+
+function electrificationHoursNote({ before, after }) {
+    if (!(after.hours > 0)) {
+        return `The model does not reach the capacity. That does not mean that there is room: the modelled load can be too low.
+            Look at the capacity needed according to the grid operator and at the waiting list above.`;
+    }
+    return `${before.hours > 0 ? 'This station is above its capacity in the model before any change. ' : ''}A small difference in
+        the modelled load can change these hours a lot.`;
+}
+
 function electrificationCongestionMarkup(area, chosenWinter) {
     if (!area.congestion) return '';
     const cold = area.winters?.find((winter) => winter.winter_id === chosenWinter)?.busiest_days;
@@ -306,7 +320,7 @@ function electrificationCongestionMarkup(area, chosenWinter) {
         <table class="electrification-table">
             <thead><tr><th>Capacity ${electrificationNumber(item.limit_mw, 1)} MW (power factor ${electrificationNumber(item.power_factor, 2)})</th><th>Before</th><th>After</th></tr></thead>
             <tbody>
-                ${electrificationRow('Hours above capacity', ElectrificationScenario.roundedHours(item.before.hours), ElectrificationScenario.roundedHours(item.after.hours))}
+                ${electrificationRow('Hours above capacity', electrificationHours(item.before.hours), electrificationHours(item.after.hours))}
                 ${electrificationRow('Energy above capacity (MWh)', electrificationNumber(item.before.energy_mwh), electrificationNumber(item.after.energy_mwh))}
                 ${electrificationRow('Highest overload (MW)', electrificationNumber(item.before.max_overload_mw, 1), electrificationNumber(item.after.max_overload_mw, 1))}
                 ${electrificationRow('Highest overload (% of capacity)', electrificationNumber(item.before.max_overload_pct_of_limit), electrificationNumber(item.after.max_overload_pct_of_limit))}
@@ -314,9 +328,8 @@ function electrificationCongestionMarkup(area, chosenWinter) {
         </table>`).join('');
     return `
         <div class="station-hours"><span>Hours above capacity per year, modelled</span>
-            <strong>${ElectrificationScenario.roundedHours(main.before.hours)} → ${ElectrificationScenario.roundedHours(main.after.hours)}</strong></div>
-        <p class="electrification-note">${cold ? 'Only with the cold spell in early February; see the note above. ' : ''}${main.before.hours > 0 ? 'This station is above its capacity in the model before any change. ' : ''}A
-            small difference in the modelled load can change these hours a lot.</p>
+            <strong>${main.after.hours > 0 ? `${electrificationHours(main.before.hours)} → ` : ''}${electrificationHours(main.after.hours)}</strong></div>
+        <p class="electrification-note">${cold ? 'Only with the cold spell in early February; see the note above. ' : ''}${electrificationHoursNote(main)}</p>
         <details class="more"><summary>All congestion figures</summary>${tables}</details>`;
 }
 
@@ -334,9 +347,11 @@ function electrificationWintersMarkup(area, chosen) {
                 ${winters.every((winter) => winter.max_after_mw != null)
         ? row('Highest station load (MW)', (winter) => electrificationHighestLoad(winter).text) : ''}
                 ${winters.every((winter) => winter.after)
-        ? row('Hours above capacity', (winter) => ElectrificationScenario.roundedHours(winter.after[0].hours)) : ''}
+        ? row('Hours above capacity', (winter) => electrificationHours(winter.after[0].hours)) : ''}
             </tbody>
         </table>
+        ${winters.some((winter) => winter.after && !(winter.after[0].hours > 0)) ? `<p class="electrification-note">"None in the model"
+            does not mean that there is room on the grid.</p>` : ''}
         ${winters.some((winter) => winter.busiest_days) ? `<p class="electrification-note">The hours for 2012 count only with
             the cold spell in early February, as in that year; on other dates they can be higher.
             ${winters.every((winter) => winter.max_after_mw != null) ? `A range runs from those dates to a cold spell on the
@@ -357,22 +372,24 @@ function electrificationAreaMarkup(area, chosenWinter = null, view = null) {
     const year = area.winters?.find((winter) => winter.winter_id === chosenWinter)?.weather_year;
     const stationNote = electrificationRegion.stationNotes?.[area.supply_area_id];
     const missing = area.station_status !== 'no_station_series' || showsElectrificationLoadNote([area], view) ? ''
-        : '<p class="electrification-note">Heat results only: there is no modelled station load for this supply area.</p>';
+        : `<p class="electrification-note">${escapeHtml(stationNote?.noLoad
+            || 'Heat results only: there is no modelled station load for this supply area.')}</p>`;
     return `
         <section class="station">
-            <header><h4>${escapeHtml(area.supply_area_id)}</h4>${electrificationBadge(area, chosenWinter)}</header>
+            <header><h4>${escapeHtml(area.supply_area_id)}</h4></header>
+            <div data-waiting-list="${escapeHtml(area.supply_area_id)}"></div>
             <p class="electrification-note">${electrificationNumber(area.postcodes_included)} selected of
                 ${electrificationNumber(area.postcodes_in_area)} postcodes in ${escapeHtml(electrificationRegion.title || 'this region')}.
                 ${total > area.postcodes_in_area ? `The whole supply area has ${electrificationNumber(total)} postcodes. New heat
                 pumps in the other municipalities are not included.` : ''} ${limit}.</p>
             ${stationNote?.always ? `<p class="electrification-warning">${escapeHtml(stationNote.always)}</p>` : ''}
-            <div data-waiting-list="${escapeHtml(area.supply_area_id)}"></div>
             <div class="station-added">
                 <div><span>Added peak</span><strong>${electrificationNumber(area.added_peak_kw)} kW</strong>${share}</div>
                 <div><span>Added electricity</span><strong>${electrificationNumber(area.added_electricity_kwh / 1000)} MWh</strong><small>${year ? `in the weather of ${year}` : 'per year'}</small></div>
             </div>
             ${area.added_peak_kw > 0 ? `<p class="electrification-note">Added peak: the highest demand of the added heat pumps.${area.series
         ? ' The highest station load can rise by less, because the two peaks can fall at different moments.' : ''}</p>` : ''}
+            ${area.congestion ? `<div class="station-model"><h5>Our modelled load</h5>${electrificationBadge(area, chosenWinter)}</div>` : ''}
             ${electrificationWintersMarkup(area, chosenWinter)}${electrificationPeakMarkup(area, chosenWinter)}${missing}${electrificationCongestionMarkup(area, chosenWinter)}
         </section>`;
 }
@@ -386,6 +403,12 @@ function electrificationNeededMarkup(list) {
     return `<p class="${list.needed >= list.present ? 'electrification-warning' : 'electrification-note'}">Capacity needed according to the grid operator:
         ${electrificationNumber(list.needed)} MW, with ${electrificationNumber(list.present)} MW present (${escapeHtml(list.year)}). The needed capacity
         includes contracts that may not be fully used yet; it is not a measured load.</p>`;
+}
+
+// The same status as in view D, above everything of our own model.
+function electrificationOperatorBadge(list) {
+    const [tone, icon, text] = impactStatus(list);
+    return `<span class="badge" data-tone="${tone}"><span aria-hidden="true">${icon}</span> ${text}</span>`;
 }
 
 function electrificationWaitingMarkup(list) {
@@ -420,7 +443,7 @@ function showElectrificationWaitingLists() {
     document.querySelectorAll('[data-waiting-list]').forEach(async (box) => {
         const list = await electrificationWaitingList(box.dataset.waitingList);
         if (list !== undefined) {
-            box.innerHTML = electrificationNeededMarkup(list) + electrificationWaitingMarkup(list);
+            box.innerHTML = electrificationOperatorBadge(list) + electrificationNeededMarkup(list) + electrificationWaitingMarkup(list);
         } else {
             box.innerHTML = '<p class="electrification-note">The needed capacity and the waiting list of this station could not be loaded.</p>';
         }
@@ -484,6 +507,8 @@ function renderElectrificationChart() {
     const select = electrificationElement('chart-select');
     const choice = select.value;
     electrificationElement('dialog-title').textContent = select.selectedOptions[0].text;
+    // The enlarged chart covers the warning above the results.
+    electrificationElement('dialog-warning').innerHTML = choice === 'heat' ? '' : electrificationLoadWarning(electrificationResult);
     const { winter, provenance } = electrificationResult;
     electrificationElement('chart-note').textContent = isElectrificationWinterOther(electrificationResult)
         ? `The heat demand has the weather of ${winter.weather_year}, placed by date on the calendar of ${provenance.load_year}.${

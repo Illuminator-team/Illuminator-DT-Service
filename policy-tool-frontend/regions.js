@@ -5,6 +5,9 @@
 }(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
+    const OUDORP_LOAD = 'No modelled station load is shown here: our model counts far too much electricity use at the Boekelermeer'
+        + ' business park. The heat pump results are not affected.';
+
     // The address of the page names the region: /dashboard/ or /Delft/. Traefik serves both from this folder.
     const REGIONS = Object.freeze({
         alkmaar: Object.freeze({
@@ -31,14 +34,17 @@
                 + ' operator yet. In the areas of Alkmaar, Heiloo and Oudorp it is 7 to 21% too low, and at the'
                 + ' Boekelermeer business park it is much too high.',
             // Above the station loads on a server that does release them.
-            loadWarning: "For inspection only. The modelled station loads do not agree well enough with the grid operator's"
-                + ' figures: 7 to 21% too low in the areas of Alkmaar, Heiloo and Oudorp, much too high at the Boekelermeer.',
+            loadWarning: "Do not use the modelled station loads and hours for decisions. They do not agree well enough with the grid operator's"
+                + ' figures: 7 to 21% too low in the areas of Alkmaar, Heiloo and Oudorp, much too high at the Boekelermeer.'
+                + ' The two Oterleek stations could not be compared with a figure of the grid operator.',
             neighbourhoods: 'data/alkmaar_neighbourhoods.json',
             stationNotes: Object.freeze({
                 'OS OUDORP 10-1i': Object.freeze({
                     always: 'On the newest capacity map (December 2026) most of the Boekelermeer belongs to OS HEILOO 10-1i.'
-                        + ' This scenario still counts it here.'
-                })
+                        + ' This scenario still counts it here.',
+                    noLoad: OUDORP_LOAD
+                }),
+                'OS OUDORP 10-2i': Object.freeze({ noLoad: OUDORP_LOAD })
             }),
             // The turbines have small rotors for their power. The station loads account for that, but national figures
             // (CBS) suggest that the wind part is still 10 to 14% too high for such turbines.

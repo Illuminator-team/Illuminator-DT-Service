@@ -288,6 +288,8 @@ a { color: var(--accent); }
 .badge[data-tone="neutral"] { background: #e8ebf2; color: #2f3640; }
 .badge[data-tone="warning"] { background: #fff1d6; color: #7a4b00; }
 .badge[data-tone="critical"] { background: #fde7e5; color: #a01c14; }
+.station-model { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 14px 0 4px; }
+.station-model h5 { margin: 0; font-size: 13px; }
 .station-added { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .station-added span, .station-added small { display: block; color: var(--ink-soft); font-size: 11px; }
 .station-added strong { font-size: 17px; }

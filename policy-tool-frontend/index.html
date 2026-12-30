@@ -6,7 +6,7 @@
     <title>Alkmaar Urban Energy Analytics</title>
     
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="style.css?v=6433610f" />
+    <link rel="stylesheet" href="style.css?v=03f5e959" />
 </head>
 <body>
 
@@ -235,9 +235,9 @@
         </div>
 
         <div id="electrification-views" class="segmented" role="group" aria-label="View" hidden>
-            <button type="button" data-electrification-view="full" aria-pressed="true"><b>A</b> Load curve</button>
+            <button type="button" data-electrification-view="full" aria-pressed="false"><b>A</b> Load curve</button>
             <button type="button" data-electrification-view="metrics" aria-pressed="false"><b>B</b> Congestion</button>
-            <button type="button" data-electrification-view="added_load" aria-pressed="false"><b>C</b> Added load</button>
+            <button type="button" data-electrification-view="added_load" aria-pressed="true"><b>C</b> Added load</button>
             <button type="button" data-electrification-view="impact" aria-pressed="false"><b>D</b> Impact on the grid</button>
         </div>
 
@@ -291,11 +291,12 @@
 <dialog id="electrification-dialog" aria-labelledby="electrification-dialog-title">
     <header><h2 id="electrification-dialog-title"></h2>
         <button type="button" id="electrification-dialog-close" class="secondary-btn">Close</button></header>
+    <div id="electrification-dialog-warning"></div>
     <div id="electrification-dialog-body"></div>
 </dialog>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="regions.js?v=14e4495a"></script>
+    <script src="regions.js?v=267647d6"></script>
     <script src="map-data.js?v=967604f8"></script>
     <script src="heat-visualization.js?v=d047de97"></script>
     <script src="heating-method.js?v=4d8d8662"></script>
@@ -305,7 +306,7 @@
     <script src="large-users-panel.js?v=57138dc1"></script>
     <script src="electrification-scenario.js?v=14f0b66b"></script>
     <script src="electrification-impact.js?v=6f607e27"></script>
-    <script src="electrification-panel.js?v=d6182b7b"></script>
+    <script src="electrification-panel.js?v=bf2492fe"></script>
     <script src="script.js?v=77367b24"></script>
 
     <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0"></script>
