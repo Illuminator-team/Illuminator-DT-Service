@@ -59,14 +59,19 @@ is what was asked for, and it needs nothing new on the server.
   description of the process shows this with an example.
 - **No inputs by link, on purpose.** The standard also asks that an input can be a link that the server
   fetches (requirement 18, part B). We refuse those with a clear error: our server must never open an
-  address that a caller names. So this requirement is not met, and the service description says so.
+  address that a caller names. So this requirement is not met.
 - **Output:** one, `result`: the present JSON answer. For one output the standard returns it directly by
   default, or inside a document if the client asks for that.
 - **Only direct answers.** The largest run, 1,500 postcodes in full detail, took 0.3 seconds in a test.
   The standard allows a process that only runs synchronously, so no queue, no storage and no job list
   are needed.
-- **Declared parts:** Core, JSON, the OGC process description and OpenAPI 3.0. Not: job list, callback,
-  dismiss.
+- **What `/conformance` says:** only what we fully meet, because programs read that list and not our
+  description. Since inputs by link are refused, Core is not in it. Every other part of this standard
+  builds on Core (process description, JSON, OpenAPI), so for now the list names no part of Processes. The
+  description says that all of Core works except inputs by link.
+- **Test this with real clients before going live.** If a client does not recognise the service without
+  Core, decide again with that result. A possible way out is to accept only links that hold the value
+  itself (`data:` links): then nothing is fetched. Whether that is enough for the requirement is not clear.
 - **Same rules as the dashboard:** at most two runs at once, and never more detail than
   `SCENARIO_MAX_VIEW`. The default is `added_load`. Whether more detail is allowed here is question 3.
 - **Warnings go along.** Whoever uses this does not see our page. The description of the process and the
@@ -77,6 +82,7 @@ is what was asked for, and it needs nothing new on the server.
 **Done when**
 - the answer equals that of the present address for both cities, all views and both winters
 - refused requests give the error form of the standard, with the same reasons as now
+- at least two existing clients have been tried, with the result written down
 - groups work in the wrapped form, and an input by link is refused without any request going out
 - the OGC test suite for Processes 1.0 passes, except for inputs by link; any other failure is explained
 
