@@ -55,7 +55,7 @@ function impactOperatorMarkup(list, scale) {
     // Silence would read as "no waiting list".
     const waiting = list?.mw == null
         ? impactMissing('Waiting list', `${list === undefined ? unknown : 'Not in our data'}. There can be one.`)
-        : impactBar(`Waiting list<small>${electrificationNumber(list.requests)} requests</small>`, list.mw,
+        : impactBar(`Waiting list<small>${electrificationCount(list.requests, 'request')}</small>`, list.mw,
             `${electrificationNumber(list.mw, 1)} MW`, 'queue', scale);
     const notes = [
         list?.present != null && list.needed < list.present
@@ -193,7 +193,7 @@ function impactNeighbourhoodsMarkup(result, { groups, unknown }) {
                 This list has its own scale.${unknown.length ? ` Not in the list of CBS: ${escapeHtml(unknown.slice(0, 12).join(', '))}${
         unknown.length > 12 ? ` and ${unknown.length - 12} more` : ''}.` : ''}</p>
             ${list(rows.slice(0, IMPACT_NEIGHBOURHOODS))}
-            ${rest.length ? `<details class="more"><summary>${rest.length} more neighbourhoods${empty ? `, ${empty} without gas data` : ''}</summary>${list(rest)}</details>` : ''}
+            ${rest.length ? `<details class="more"><summary>${electrificationCount(rest.length, 'more neighbourhood')}${empty ? `, ${empty} without gas data` : ''}</summary>${list(rest)}</details>` : ''}
         </div>`;
 }
 
