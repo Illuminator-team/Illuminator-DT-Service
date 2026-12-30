@@ -300,13 +300,32 @@ function electrificationPeakMarkup(area, chosenWinter) {
         <div class="peak">${bar('Before', electrificationHighestLoad({ max_after_mw: before }), 'before')}${bar('After', after, 'after')}</div>`;
 }
 
-// A bare 0 reads as "there is room", but the model can be too low.
-const electrificationHours = (hours) => (hours > 0 ? ElectrificationScenario.roundedHours(hours) : 'none in the model');
+// A bare 0 reads as "there is room", but the model can be too low. `busiest` is the overload with the cold spell on the
+// busiest days of the station, `near` whether the load is above the capacity at the other power factor.
+function electrificationHours(hours, busiest = 0, near = false) {
+    if (hours > 0) return ElectrificationScenario.roundedHours(hours);
+    if (busiest > 0) return 'only on the busiest days';
+    return near ? 'around the capacity' : 'none in the model';
+}
 
-function electrificationHoursNote({ before, after }) {
-    if (!(after.hours > 0)) {
+// The hours of one winter at power factor 1.
+function electrificationWinterHours({ after, busiest_days: busiest }) {
+    const overload = busiest?.max_overload_mw ?? [];
+    return electrificationHours(after[0].hours, overload[0], after.some(({ hours }) => hours > 0) || overload.some((mw) => mw > 0));
+}
+
+function electrificationHoursNote({ before }, shown) {
+    const elsewhere = 'Look at the capacity needed according to the grid operator and at the waiting list above.';
+    if (shown === 'none in the model') {
         return `The model does not reach the capacity. That does not mean that there is room: the modelled load can be too low.
-            Look at the capacity needed according to the grid operator and at the waiting list above.`;
+            ${elsewhere}`;
+    }
+    if (shown === 'only on the busiest days') {
+        return `None with the cold spell in early February. With a cold spell on the busiest days of this station the model does go
+            above the capacity. ${elsewhere}`;
+    }
+    if (shown === 'around the capacity') {
+        return `The modelled load comes close to the capacity: at power factor 1 it stays just below, at 0,95 it goes above. ${elsewhere}`;
     }
     return `${before.hours > 0 ? 'This station is above its capacity in the model before any change. ' : ''}A small difference in
         the modelled load can change these hours a lot.`;
@@ -316,11 +335,12 @@ function electrificationCongestionMarkup(area, chosenWinter) {
     if (!area.congestion) return '';
     const cold = area.winters?.find((winter) => winter.winter_id === chosenWinter)?.busiest_days;
     const main = area.congestion[0];
-    const tables = area.congestion.map((item) => `
+    const shown = electrificationWinterHours({ after: area.congestion.map((item) => item.after), busiest_days: cold });
+    const tables = area.congestion.map((item, index) => `
         <table class="electrification-table">
             <thead><tr><th>Capacity ${electrificationNumber(item.limit_mw, 1)} MW (power factor ${electrificationNumber(item.power_factor, 2)})</th><th>Before</th><th>After</th></tr></thead>
             <tbody>
-                ${electrificationRow('Hours above capacity', electrificationHours(item.before.hours), electrificationHours(item.after.hours))}
+                ${electrificationRow('Hours above capacity', electrificationHours(item.before.hours), electrificationHours(item.after.hours, cold?.max_overload_mw?.[index]))}
                 ${electrificationRow('Energy above capacity (MWh)', electrificationNumber(item.before.energy_mwh), electrificationNumber(item.after.energy_mwh))}
                 ${electrificationRow('Highest overload (MW)', electrificationNumber(item.before.max_overload_mw, 1), electrificationNumber(item.after.max_overload_mw, 1))}
                 ${electrificationRow('Highest overload (% of capacity)', electrificationNumber(item.before.max_overload_pct_of_limit), electrificationNumber(item.after.max_overload_pct_of_limit))}
@@ -328,8 +348,8 @@ function electrificationCongestionMarkup(area, chosenWinter) {
         </table>`).join('');
     return `
         <div class="station-hours"><span>Hours above capacity per year, modelled</span>
-            <strong>${main.after.hours > 0 ? `${electrificationHours(main.before.hours)} → ` : ''}${electrificationHours(main.after.hours)}</strong></div>
-        <p class="electrification-note">${cold ? 'Only with the cold spell in early February; see the note above. ' : ''}${electrificationHoursNote(main)}</p>
+            <strong>${main.after.hours > 0 ? `${electrificationHours(main.before.hours, 0, area.congestion.some((item) => item.before.hours > 0))} → ` : ''}${escapeHtml(shown)}</strong></div>
+        <p class="electrification-note">${cold && main.after.hours > 0 ? 'Only with the cold spell in early February; see the note above. ' : ''}${electrificationHoursNote(main, shown)}</p>
         <details class="more"><summary>All congestion figures</summary>${tables}</details>`;
 }
 
@@ -347,10 +367,10 @@ function electrificationWintersMarkup(area, chosen) {
                 ${winters.every((winter) => winter.max_after_mw != null)
         ? row('Highest station load (MW)', (winter) => electrificationHighestLoad(winter).text) : ''}
                 ${winters.every((winter) => winter.after)
-        ? row('Hours above capacity', (winter) => electrificationHours(winter.after[0].hours)) : ''}
+        ? row('Hours above capacity', electrificationWinterHours) : ''}
             </tbody>
         </table>
-        ${winters.some((winter) => winter.after && !(winter.after[0].hours > 0)) ? `<p class="electrification-note">"None in the model"
+        ${winters.some((winter) => winter.after && electrificationWinterHours(winter) === 'none in the model') ? `<p class="electrification-note">"None in the model"
             does not mean that there is room on the grid.</p>` : ''}
         ${winters.some((winter) => winter.busiest_days) ? `<p class="electrification-note">The hours for 2012 count only with
             the cold spell in early February, as in that year; on other dates they can be higher.
@@ -537,6 +557,8 @@ function renderElectrificationChart() {
                     ticks: { font, maxRotation: 0 }
                 },
                 y: {
+                    // From zero, so a small change does not look large.
+                    beginAtZero: true,
                     title: { display: true, text: unit, font },
                     grid: { color: '#eceef4' },
                     border: { display: false },

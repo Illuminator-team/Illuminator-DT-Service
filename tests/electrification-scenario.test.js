@@ -558,3 +558,36 @@ test('the reason for hidden loads is gone once the server releases them, and Oud
     const oudorp = { supply_area_id: 'OS OUDORP 10-2i', station_status: 'no_station_series', limit: null, added_peak_pct_of_limit: null };
     assert.match(evaluate(`electrificationAreaMarkup(${JSON.stringify(oudorp)}, null, 'full')`), /far too much electricity use at the Boekelermeer/);
 });
+
+test('a load around the capacity is never called below it', () => {
+    const { evaluate } = panelContext();
+    const figures = (hours) => ({ hours, energy_mwh: hours, max_overload_mw: hours, max_overload_pct_of_limit: hours });
+    // Hours at power factor 1 and 0.95, and the overload on the busiest days at both.
+    const show = (hours, overload = null) => {
+        const winters = [
+            { ...WINTERS[0], added_peak_kw: 1, after: [figures(0), figures(0)] },
+            { ...WINTERS[1], added_peak_kw: 2, after: hours.map(figures), busiest_days: overload && { max_overload_mw: overload } }
+        ];
+        const area = { winters, congestion: hours.map((value, i) => ({
+            limit_mw: 23, power_factor: [1, 0.95][i], before: figures(0), after: figures(value)
+        })) };
+        const json = JSON.stringify(area);
+        return ['Congestion', 'Winters'].map((part) => evaluate(`electrification${part}Markup(${json}, 'cold')`).replace(/\s+/g, ' '));
+    };
+    const [busy, busyWinters] = show([0, 6], [0.3, 1.4]);
+    assert.match(busy, /<strong>only on the busiest days<\/strong>/);
+    assert.match(busy, /None with the cold spell in early February\. With a cold spell on the busiest days of this station the model does go above/);
+    assert.doesNotMatch(busy, /does not reach the capacity/);
+    assert.match(busyWinters, /Hours above capacity<\/th><td>only on the busiest days<\/td><td>none in the model/);
+    const [near, nearWinters] = show([0, 6]);
+    assert.match(near, /<strong>around the capacity<\/strong>.*comes close to the capacity: at power factor 1 it stays just below/);
+    assert.doesNotMatch(near, /does not reach the capacity/);
+    assert.match(nearWinters, /Hours above capacity<\/th><td>around the capacity/);
+    assert.match(show([0, 0], [0, 0.2])[0], /<strong>around the capacity/);
+    assert.match(show([0, 0], [0, 0])[0], /<strong>none in the model.*does not reach the capacity/);
+    assert.match(show([5, 9], [0.3, 1.4])[0], /none in the model → about 5<\/strong>/);
+    // Also for the load before the change.
+    const item = (factor, before, after) => ({ limit_mw: 23, power_factor: factor, before: figures(before), after: figures(after) });
+    assert.match(evaluate(`electrificationCongestionMarkup(${JSON.stringify({ congestion: [item(1, 0, 30), item(0.95, 4, 60)] })}, null)`),
+        /around the capacity → about 30/);
+});
