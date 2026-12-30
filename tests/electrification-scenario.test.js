@@ -105,15 +105,15 @@ test('the page has every element the panel uses and loads the files in order', (
     assert.ok(ids.length > 10);
     ids.forEach((id) => assert.ok(html.includes(`id="electrification-${id}"`), id));
     scenario.VIEWS.forEach((view) => assert.ok(html.includes(`data-electrification-view="${view}"`)));
-    const order = ['electrification-scenario.js', 'electrification-panel.js', '"script.js']
+    assert.ok(html.includes('data-electrification-view="impact"'));
+    const order = ['electrification-scenario.js', 'electrification-impact.js', 'electrification-panel.js', '"script.js']
         .map((name) => html.indexOf(name));
-    assert.ok(order[0] > 0 && order[0] < order[1] && order[1] < order[2]);
+    assert.ok(order[0] > 0 && order.every((place, i) => !i || order[i - 1] < place));
 });
 
 function panelContext(run) {
-    const source = fs.readFileSync(
-        path.join(__dirname, '../policy-tool-frontend/electrification-panel.js'), 'utf8'
-    );
+    const source = ['electrification-impact.js', 'electrification-panel.js']
+        .map((name) => fs.readFileSync(path.join(__dirname, '../policy-tool-frontend', name), 'utf8')).join('\n');
     const elements = {};
     const timers = [];
     const context = vm.createContext({
@@ -289,7 +289,7 @@ test('a station shows both winters side by side, and nothing about them from an 
     const markup = evaluate(`electrificationWintersMarkup(${JSON.stringify(area)}, 'cold')`);
     assert.match(markup, /data-chosen="true">Cold winter \(2012\)<\/th><th>Mild winter \(2023\)/);
     assert.match(markup, /230<\/td><td>100/);
-    assert.match(markup, /about 30<\/td><td>0/);
+    assert.match(markup, /about 30<\/td><td>none in the model/);
     assert.equal(evaluate('electrificationWintersMarkup({})'), '');
 });
 
@@ -372,4 +372,222 @@ test('the wind note names only the stations whose load is shown', () => {
     // Its turbines have ordinary rotors: the wind part is not too high there.
     assert.equal(note(['OS OTERLEEK 10-4i', {}]), '');
     assert.equal(note(['OS OUDORP 10-1i', {}], ['OS ALKMAAR 10-1i', {}]), '');
+});
+
+// --- view D: the policy next to the figures of the grid operator ---
+
+const impactArea = (id, cold, extra = {}) => ({
+    supply_area_id: id, postcodes_included: 2, postcodes_in_area: 9,
+    winters: [{ winter_id: 'mild', weather_year: 2023, added_peak_kw: cold / 2 }, { winter_id: 'cold', weather_year: 2012, added_peak_kw: cold }],
+    ...extra
+});
+const impactResult = (areas, extra = {}) => ({
+    electrified_fraction: 0.3, cop: 3, postcodes_selected: 4, postcodes_with_gas_data: 4, excluded: [], flagged: [], supply_areas: areas, groups: null,
+    winter: { winter_id: 'cold', weather_year: 2012, cop_year: 2.8, cop_at_peak: 1.5, outdoor_c_at_peak: -15 },
+    provenance: { load_year: 2023, synthetic: false }, ...extra
+});
+const FULL = { present: 40, needed: 40, mw: 5.7, requests: 27, year: '2026', solved: '2035', solvedTennet: '2036' };
+function impactPage(result, lists, { groups = [], unknown = [], earlier = null } = {}) {
+    const { evaluate } = panelContext();
+    const page = evaluate(`electrificationWinters = [{ id: 'cold', year: 2012 }, { id: 'mild', year: 2023 }];
+        impactMarkup(${JSON.stringify(result)}, new Map(${JSON.stringify(lists)}.map(([id, list]) => [id, list === 'failed' ? undefined : list])),
+        ${JSON.stringify({ groups, unknown })}, ${JSON.stringify(earlier)})`);
+    return Object.fromEntries(Object.entries(page).map(([key, html]) => [key, html.replace(/\s+/g, ' ')]));
+}
+
+test('view D uses one unit, and says so when an added peak is very small', () => {
+    const { evaluate } = panelContext();
+    assert.deepEqual([0, 5, 99.9, 100, 830, 999.4, 999.6, 1900, 34145].map((kw) => evaluate(`impactMegawatts(${kw})`)),
+        ['0 MW', 'less than 0,1 MW', 'less than 0,1 MW', '0,10 MW', '0,83 MW', '1,00 MW', '1,0 MW', '1,9 MW', '34,1 MW']);
+});
+
+test('the status of view D follows only from the grid operator, and never says that there is room', () => {
+    const { evaluate } = panelContext();
+    const status = (list) => evaluate(`impactStatus(${list === undefined ? 'undefined' : JSON.stringify(list)})[2]`);
+    assert.match(status(FULL), /No capacity left in the grid operator's figures/);
+    assert.match(status({ ...FULL, needed: 17, present: 19 }), /waiting list/);
+    assert.match(status({ ...FULL, needed: null, present: null }), /waiting list/);
+    assert.match(status(null), /No figures of the grid operator in our data/);
+    assert.match(status(undefined), /could not be loaded/);
+    const page = impactPage(impactResult([impactArea('A', 1900)]), [['A', { ...FULL, needed: 17, present: 19 }]]);
+    assert.match(page.stations, /does not mean that there is room/);
+});
+
+test('missing figures of the grid operator get a text and no bar', () => {
+    const page = (list) => impactPage(impactResult([impactArea('A', 1900)]), [['A', list]]).stations;
+    const unpublished = page({ ...FULL, present: null, needed: null });
+    assert.equal(unpublished.match(/<em>Not published<\/em>/g).length, 2);
+    assert.doesNotMatch(unpublished, /data-kind="(present|needed)"/);
+    assert.match(unpublished, /data-kind="queue"/);
+    assert.equal(page(null).match(/Not in our data/g).length, 3);
+    assert.match(page(null), /There can be one/);
+    assert.equal(page('failed').match(/<em>Could not be loaded/g).length, 3);
+    [unpublished, page(null), page('failed')].forEach((html) => assert.doesNotMatch(html, /undefined|null|NaN/));
+});
+
+test('view D shows no station load, no hours and no sum, also when the server sends them', () => {
+    const area = impactArea('A', 4600, { series: { daily: {} }, congestion: [{ after: { hours: 5 } }] });
+    const page = impactPage(impactResult([area]), [['A', FULL]]);
+    assert.doesNotMatch(page.stations, /hours|modelled load|above capacity/i);
+    assert.match(page.summary, /do not add them up/);
+    assert.match(page.summary, /expected growth, such as heat pumps, so part of your policy can already be in it/);
+    assert.match(page.summary, /backup heating is not included. Added load is before grid losses/);
+    assert.match(page.summary, /COP 3,0 in 2023; in the weather of 2012 2,8 on average and 1,5 at the peak \(-15 °C\)/);
+    assert.match(page.stations, /2 of 9 postcodes in this region selected/);
+});
+
+test('all bars of view D share one scale, so equal lengths mean equal power', () => {
+    const { stations } = impactPage(impactResult([impactArea('A', 4000), impactArea('B', 20000)]), [['A', FULL], ['B', null]]);
+    assert.match(stations, /a full bar is 40 MW/);
+    assert.ok(stations.indexOf('<h4>B') < stations.indexOf('<h4>A'), 'the largest added peak first');
+    const widths = [...stations.matchAll(/data-kind="policy" style="width:([\d.]+)%/g)].map((m) => Number(m[1]));
+    assert.deepEqual(widths, [50, 10]);
+});
+
+test('the difference between two policies agrees with the figures on the page', () => {
+    const now = impactResult([impactArea('A', 9264)], { electrified_fraction: 0.6 });
+    const earlier = impactResult([impactArea('A', 4632)]);
+    const { stations, summary } = impactPage(now, [['A', FULL]], { earlier });
+    assert.match(stations, /4,6 MW.*9,3 MW.*Policy 2 adds 4,7 MW more in the cold winter \(2012\)/);
+    assert.match(summary, /Policy 1:<\/b> 30% heat pumps.*Policy 2:<\/b> 60% heat pumps/);
+    assert.match(impactPage(earlier, [['A', FULL]], { earlier: now }).stations, /4,7 MW less/);
+    const same = impactPage(earlier, [['A', FULL]], { earlier });
+    assert.match(same.stations, /No difference/);
+    assert.match(same.summary, /Move the sliders/);
+});
+
+test('the neighbourhoods are ranked, and their postcodes are the selection', () => {
+    const { evaluate } = panelContext();
+    const parts = JSON.parse(evaluate(`JSON.stringify(impactGroups([{ id: 'BU1', name: 'One', postcodes: ['1811AA', '1811AB'] },
+        { id: 'BU2', name: 'Two', postcodes: ['1811AC'] }, { id: 'BU3', name: 'Three', postcodes: ['1811AD'] }],
+        ['1811AA', '1811AC', '1899ZZ']))`));
+    assert.deepEqual(parts, { groups: [{ id: 'BU1', name: 'One', postcodes: ['1811AA'] }, { id: 'BU2', name: 'Two', postcodes: ['1811AC'] }], unknown: ['1899ZZ'] });
+    assert.deepEqual(scenario.buildRequest(['1811AA', '1811AC'], { ...INPUT, groups: parts.groups }).groups,
+        [{ group_id: 'BU1', postcodes: ['1811AA'] }, { group_id: 'BU2', postcodes: ['1811AC'] }]);
+    const group = (id, cold) => ({ group_id: id, postcodes_with_gas_data: 1, supply_area_ids: ['A'], winters: impactArea('A', cold).winters });
+    const { stations } = impactPage(impactResult([impactArea('A', 3000)], { groups: [group('BU1', 1000), group('BU2', 2000)] }), [['A', FULL]], parts);
+    assert.ok(stations.indexOf('Two') < stations.indexOf('One'));
+    assert.match(stations, /do not have to add up to the station.*Not in the list of CBS: 1899ZZ/);
+});
+
+test('views with a station load start with a warning, and a load below the capacity gets no reassuring badge', () => {
+    const { REGIONS } = require('../policy-tool-frontend/regions.js');
+    const { evaluate } = panelContext();
+    evaluate(`electrificationRegion.loadWarning = ${JSON.stringify(REGIONS.alkmaar.loadWarning)}; electrificationRegion.loadNote = 'x';`);
+    assert.match(evaluate("electrificationLoadWarning({ view: 'full' })"), /Do not use the modelled station loads and hours for decisions/);
+    assert.equal(evaluate("electrificationLoadWarning({ view: 'added_load' })"), '');
+    const area = (hours) => JSON.stringify({ congestion: [{ after: { hours } }] });
+    assert.match(evaluate(`electrificationBadge(${area(0)}, null)`), /data-tone="neutral".*No conclusion from our model/);
+    assert.match(evaluate(`electrificationBadge(${area(3)}, null)`), /above capacity/);
+    // A station without a load in the package says so in these views.
+    assert.equal(evaluate("showsElectrificationLoadNote([{}], 'full')"), false);
+    assert.equal(evaluate("showsElectrificationLoadNote([{}], 'added_load')"), true);
+});
+
+test('a neighbourhood without data is no zero, and partly known or without gas use says so', () => {
+    const names = ['Known', 'Partly', 'Unknown', 'No gas'];
+    const groups = names.map((name, i) => ({ id: `BU${i}`, name, postcodes: Array.from({ length: 30 }, (_, n) => `18${i}${n}`) }));
+    const answer = (known, cold) => (_, i) => ({
+        group_id: `BU${i}`, postcodes_with_gas_data: known[i], supply_area_ids: known[i] ? ['A'] : [], winters: impactArea('A', cold[i]).winters
+    });
+    const { stations } = impactPage(impactResult([impactArea('A', 3000)], {
+        groups: names.map(answer([30, 12, 0, 30], [1000, 2000, 0, 0]))
+    }), [['A', FULL]], { groups });
+    const list = stations.slice(stations.indexOf('Which neighbourhoods'));
+    const places = ['Partly', 'Known', 'No gas', 'Unknown'].map((name) => list.indexOf(`<span>${name}<`));
+    assert.ok(places.every((place, i) => place > 0 && (!i || places[i - 1] < place)), 'no data below the ranked ones');
+    assert.match(list, /Partly<small>A<\/small><small>12 of 30 postcodes with data<\/small><\/span>.*?<strong>2,0 MW/);
+    assert.match(list, /Unknown<\/span><em>No gas data<\/em>/);
+    assert.match(list, /No gas<small>A<\/small><small>no gas use in the data<\/small><\/span><div class="impact-track"><\/div><strong>0 MW/);
+    assert.doesNotMatch(list, /Known<small>A<\/small><small>/);
+});
+
+test('a large missing part of the selection is named above the figures in every view', () => {
+    const { evaluate } = panelContext();
+    const missing = (selected, known) => evaluate(`electrificationMissingMarkup({ postcodes_selected: ${selected}, postcodes_with_gas_data: ${known} })`).replace(/\s+/g, ' ');
+    assert.match(missing(266, 96), /170 of 266 selected postcodes have no data; the added load is too low/);
+    assert.equal(missing(517, 513), '');
+    assert.equal(missing(1, 1), '');
+    const { summary } = impactPage(impactResult([impactArea('A', 3000)], { postcodes_selected: 266, postcodes_with_gas_data: 96 }), [['A', FULL]]);
+    assert.ok(summary.indexOf('170 of 266') > 0 && summary.indexOf('170 of 266') < summary.indexOf('Your policy'));
+});
+
+test('no hours above the capacity never reads as room on the station', () => {
+    const { evaluate } = panelContext();
+    const show = (before, after) => {
+        const figures = (hours) => ({ hours, energy_mwh: hours, max_overload_mw: hours, max_overload_pct_of_limit: hours });
+        const item = { limit_mw: 40, power_factor: 1, before: figures(before), after: figures(after) };
+        return evaluate(`electrificationCongestionMarkup(${JSON.stringify({ congestion: [item, item], winters: [] })}, 'mild')`)
+            .replace(/\s+/g, ' ');
+    };
+    assert.match(show(0, 0), /<strong>none in the model<\/strong>/);
+    assert.match(show(0, 0), /does not mean that there is room: the modelled load can be too low/);
+    assert.match(show(0, 12), /<strong>none in the model → about 12<\/strong>/);
+    assert.doesNotMatch(show(0, 12), /there is room/);
+    assert.match(show(30, 60), /<strong>about 30 → about 60<\/strong>.*above its capacity in the model before any change/);
+    assert.doesNotMatch(show(0, 0), /Hours above capacity<\/th><td>0</);
+});
+
+test('the page opens with the added load, also when the server releases the station loads', () => {
+    assert.equal(panelContext().evaluate('electrificationView'), 'added_load');
+});
+
+test('the status of the grid operator stands above our own load, and our load below the capacity is no conclusion', () => {
+    const { evaluate } = panelContext();
+    const figures = (hours) => ({ hours, energy_mwh: 0, max_overload_mw: 0, max_overload_pct_of_limit: 0 });
+    const area = {
+        supply_area_id: 'A', postcodes_included: 1, postcodes_in_area: 2, added_peak_kw: 5, added_electricity_kwh: 5,
+        added_peak_pct_of_limit: 1, limit: { value: 40, year: 2026 }, station_status: 'available',
+        congestion: [{ limit_mw: 40, power_factor: 1, before: figures(0), after: figures(0) }]
+    };
+    const markup = evaluate(`electrificationAreaMarkup(${JSON.stringify(area)}, null, 'metrics')`);
+    assert.ok(markup.indexOf('data-waiting-list') < markup.indexOf('Our modelled load'));
+    assert.match(markup, /No conclusion from our model/);
+    assert.match(evaluate('electrificationOperatorBadge({ present: 40, needed: 40, mw: 5 })'), /No capacity left in the grid operator/);
+});
+
+test('the reason for hidden loads is gone once the server releases them, and Oudorp keeps its own', () => {
+    const { REGIONS } = require('../policy-tool-frontend/regions.js');
+    const { evaluate } = panelContext();
+    evaluate(`electrificationRegion.loadNote = 'Station loads are not shown';
+        electrificationRegion.stationNotes = ${JSON.stringify(REGIONS.alkmaar.stationNotes)};`);
+    evaluate("electrificationViews = ['added_load', 'impact']");
+    assert.equal(evaluate("showsElectrificationLoadNote([{}], 'added_load')"), true);
+    evaluate("electrificationViews = ['added_load', 'metrics', 'full', 'impact']");
+    assert.equal(evaluate("showsElectrificationLoadNote([{}], 'added_load')"), false);
+    const oudorp = { supply_area_id: 'OS OUDORP 10-2i', station_status: 'no_station_series', limit: null, added_peak_pct_of_limit: null };
+    assert.match(evaluate(`electrificationAreaMarkup(${JSON.stringify(oudorp)}, null, 'full')`), /far too much electricity use at the Boekelermeer/);
+});
+
+test('a load around the capacity is never called below it', () => {
+    const { evaluate } = panelContext();
+    const figures = (hours) => ({ hours, energy_mwh: hours, max_overload_mw: hours, max_overload_pct_of_limit: hours });
+    // Hours at power factor 1 and 0.95, and the overload on the busiest days at both.
+    const show = (hours, overload = null) => {
+        const winters = [
+            { ...WINTERS[0], added_peak_kw: 1, after: [figures(0), figures(0)] },
+            { ...WINTERS[1], added_peak_kw: 2, after: hours.map(figures), busiest_days: overload && { max_overload_mw: overload } }
+        ];
+        const area = { winters, congestion: hours.map((value, i) => ({
+            limit_mw: 23, power_factor: [1, 0.95][i], before: figures(0), after: figures(value)
+        })) };
+        const json = JSON.stringify(area);
+        return ['Congestion', 'Winters'].map((part) => evaluate(`electrification${part}Markup(${json}, 'cold')`).replace(/\s+/g, ' '));
+    };
+    const [busy, busyWinters] = show([0, 6], [0.3, 1.4]);
+    assert.match(busy, /<strong>only on the busiest days<\/strong>/);
+    assert.match(busy, /None with the cold spell in early February\. With a cold spell on the busiest days of this station the model does go above/);
+    assert.doesNotMatch(busy, /does not reach the capacity/);
+    assert.match(busyWinters, /Hours above capacity<\/th><td>only on the busiest days<\/td><td>none in the model/);
+    const [near, nearWinters] = show([0, 6]);
+    assert.match(near, /<strong>around the capacity<\/strong>.*comes close to the capacity: at power factor 1 it stays just below/);
+    assert.doesNotMatch(near, /does not reach the capacity/);
+    assert.match(nearWinters, /Hours above capacity<\/th><td>around the capacity/);
+    assert.match(show([0, 0], [0, 0.2])[0], /<strong>around the capacity/);
+    assert.match(show([0, 0], [0, 0])[0], /<strong>none in the model.*does not reach the capacity/);
+    assert.match(show([5, 9], [0.3, 1.4])[0], /none in the model → about 5<\/strong>/);
+    // Also for the load before the change.
+    const item = (factor, before, after) => ({ limit_mw: 23, power_factor: factor, before: figures(before), after: figures(after) });
+    assert.match(evaluate(`electrificationCongestionMarkup(${JSON.stringify({ congestion: [item(1, 0, 30), item(0.95, 4, 60)] })}, null)`),
+        /around the capacity → about 30/);
 });

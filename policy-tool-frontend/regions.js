@@ -5,6 +5,9 @@
 }(typeof globalThis !== 'undefined' ? globalThis : this, function () {
     'use strict';
 
+    const OUDORP_LOAD = 'No modelled station load is shown here: our model counts far too much electricity use at the Boekelermeer'
+        + ' business park. The heat pump results are not affected.';
+
     // The address of the page names the region: /dashboard/ or /Delft/. Traefik serves both from this folder.
     const REGIONS = Object.freeze({
         alkmaar: Object.freeze({
@@ -30,11 +33,18 @@
             loadNote: 'Station loads are not shown, because our model does not agree well enough with the figures of the grid'
                 + ' operator yet. In the areas of Alkmaar, Heiloo and Oudorp it is 7 to 21% too low, and at the'
                 + ' Boekelermeer business park it is much too high.',
+            // Above the station loads on a server that does release them.
+            loadWarning: "Do not use the modelled station loads and hours for decisions. They do not agree well enough with the grid operator's"
+                + ' figures: 7 to 21% too low in the areas of Alkmaar, Heiloo and Oudorp, much too high at the Boekelermeer.'
+                + ' The two Oterleek stations could not be compared with a figure of the grid operator.',
+            neighbourhoods: 'data/alkmaar_neighbourhoods.json',
             stationNotes: Object.freeze({
                 'OS OUDORP 10-1i': Object.freeze({
                     always: 'On the newest capacity map (December 2026) most of the Boekelermeer belongs to OS HEILOO 10-1i.'
-                        + ' This scenario still counts it here.'
-                })
+                        + ' This scenario still counts it here.',
+                    noLoad: OUDORP_LOAD
+                }),
+                'OS OUDORP 10-2i': Object.freeze({ noLoad: OUDORP_LOAD })
             }),
             // The turbines have small rotors for their power. The station loads account for that, but national figures
             // (CBS) suggest that the wind part is still 10 to 14% too high for such turbines.
@@ -64,8 +74,10 @@
                 + ' (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)',
             pc6: Object.freeze({ typeName: 'delft_pc6_energy', fallback: 'data/delft_energy_map.geojson' }),
             groups: 'data/delft_groups.json',
+            neighbourhoods: 'data/delft_neighbourhoods.json',
+            impactNote: 'In Voorhof and Buitenhof the added load is too low: homes with a shared gas boiler are missing in the data.',
             pc6Coverage: 'Not all of Delft: only the 1.180 postcodes in the supply areas of the stations Delft 3, 6 and 7.',
-            note: 'Sources: Stedin open data (1 January 2026, CC BY 4.0), BAG, CBS, capacity map of Netbeheer Nederland.',
+            note: 'Sources: Stedin open data (1 January 2026, CC BY 4.0), BAG, CBS; supply areas of the stations: capacity map of Netbeheer Nederland.',
             noGasNote: 'In Delft this can also mean that the gas use is unknown, so the added load can be too low.',
             // Questions about the data that are still open; shown above the results.
             openPoints: Object.freeze([

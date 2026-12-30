@@ -72,3 +72,16 @@ test('every region names the source and the date of its energy figures', () => {
         assert.ok(region.energySource, region.id);
     }
 });
+
+test('the CBS neighbourhoods hold each postcode once, with the names of the heating layer', () => {
+    for (const region of Object.values(Regions.REGIONS)) {
+        const { neighbourhoods } = read(region.neighbourhoods);
+        const all = neighbourhoods.flatMap((item) => item.postcodes);
+        assert.equal(new Set(all).size, all.length);
+        const names = new Map(read(region.heating).features.map(({ properties: p }) => [p.buurt_code, p.buurt_name]));
+        neighbourhoods.forEach(({ id, name }) => assert.equal(names.get(id), name, id));
+        const onMap = read(region.pc6?.fallback || 'data/alkmaar_energy_map.geojson').features.map((f) => f.properties.postcode6);
+        const missing = onMap.filter((pc) => !new Set(all).has(pc.replace(' ', '')));
+        assert.deepEqual(missing, region.id === 'alkmaar' ? ['1813BN', '1822KM'] : []);
+    }
+});
