@@ -2076,7 +2076,7 @@
       "id": "https://reformers01.ewi.tudelft.nl/id/layer/ev-map/public-chargers",
       "local_id": "layer:ev-map:public-chargers",
       "title": "Public EV Charging Locations",
-      "description": "Individual public charging locations in the frozen Alkmaar NDW/DOT-NL inventory with deterministic modelled profile summaries.",
+      "description": "Public charging locations in the municipality of Alkmaar, from the NDW/DOT-NL register on 23 December 2026, with modelled charging demand per location.",
       "model": "ev",
       "group": "mobility",
       "model_id": "ev-map",
@@ -2089,10 +2089,10 @@
         "base_url": "http://ev-api:8000",
         "metadata_url": "/models/ev/metadata",
         "repository": "https://github.com/JortGroen/EV-map",
-        "release_commit": "8a904634308bf59d0271cd0a8a2e8310fab00239",
-        "container_image": "ghcr.io/jortgroen/ev-map-api@sha256:ef9731817df61324e0613fa3b03957bdb0cc93f9d07b6f86e30f0a0cfc6a839c",
+        "release_commit": "85502219157070ce6a76ef713fe35cf87fe47088",
+        "container_image": "ghcr.io/jortgroen/ev-map-api@sha256:ddf87bcb190565662f79fdd65aa6b7e752fffaa496e5efc439742b07c91a48bb",
         "crs": "EPSG:4326",
-        "coverage": "Alkmaar frozen source-selection envelope"
+        "coverage": "Municipality of Alkmaar (GM0361), land boundary of CBS 2025"
       },
       "feature_id_property": "feature_id",
       "source_feature_id_property": "source_feature_id",

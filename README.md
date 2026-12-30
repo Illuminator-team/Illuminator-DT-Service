@@ -55,7 +55,7 @@ The local override initializes Wind from the model-owned four-turbine Alkmaar
 fixture. Heat uses the same bounded real-source initializer locally and in
 production, persisting the model outputs in `heat-model-data`. CI alone replaces
 Heat with its deterministic six-layer fixture lane.
-The EV API serves its frozen 784-location Alkmaar charger inventory and writes
+The EV API serves the 584 public charging locations in the municipality of Alkmaar (register of 23 December 2026) and writes
 generated run outputs to `ev-generated-outputs`.
 
 When publisher code changes for only one established model, its startup work can

@@ -24,15 +24,23 @@
             }),
             // The scenario waits for new station loads before it can use the newest capacity map; the grid layer does not.
             mapNote: 'The electrification scenario still uses the edition of 20 September 2026: 56 postcodes have another station'
-                + ' there, 1 has a station only there and 12 are missing. The largest group, 23 postcodes, belongs to OS HEILOO 10-1i here and to the stations'
+                + ' there, 1 (1813BN) has a station only there and 12 are missing. The largest group, 23 postcodes, belongs to OS HEILOO 10-1i here and to the stations'
                 + ' of Oudorp in the scenario.',
+            // Shown once above the stations while the server releases no station loads (SCENARIO_MAX_VIEW).
+            loadNote: 'Station loads are not shown, because our model does not agree well enough with the figures of the grid'
+                + ' operator yet. In the areas of Alkmaar, Heiloo and Oudorp it is 7 to 21% too low, and at the'
+                + ' Boekelermeer business park it is much too high.',
             stationNotes: Object.freeze({
                 'OS OUDORP 10-1i': Object.freeze({
                     always: 'On the newest capacity map (December 2026) most of the Boekelermeer belongs to OS HEILOO 10-1i.'
-                        + ' This scenario still counts it here.',
-                    load: 'The modelled load of this station still includes it, so the load and the hours above capacity can be'
-                        + ' too high. Do not rely on them.'
+                        + ' This scenario still counts it here.'
                 })
+            }),
+            // The turbines have small rotors for their power. The station loads account for that, but national figures
+            // (CBS) suggest that the wind part is still 10 to 14% too high for such turbines.
+            windNote: Object.freeze({
+                stations: Object.freeze(['OS OTERLEEK 10-2i']),
+                text: 'the hours above capacity can be somewhat too low, because the model probably counts too much wind energy.'
             }),
             heating: 'data/alkmaar_heating.geojson', profiles: 'data/profiles/alkmaar/',
             largeUsers: 'data/alkmaar_large_users.json'

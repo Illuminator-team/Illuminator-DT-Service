@@ -176,9 +176,12 @@ test('the waiting list comes from the capacity map, and an unknown area gives no
     const reply = (features) => async (value) => { url = String(value); return { ok: true, status: 200, json: async () => ({ features }) }; };
     const list = await scenario.loadWaitingList(reply([{ properties: {
         queue_withdrawal_mw: 5.2, unique_requests_withdrawal: 15, source_reference_period: '2026',
+        existing_transport_capacity_withdrawal_mw: 23, required_transport_capacity_withdrawal_mw: 24,
         year_solved_withdrawal: '2030', tennet_year_solved_withdrawal: '2036'
     } }]), 'OS OTERLEEK 10-2i');
-    assert.deepEqual(list, { mw: 5.2, requests: 15, year: '2026', solved: '2030', solvedTennet: '2036' });
+    assert.deepEqual(list, {
+        mw: 5.2, requests: 15, year: '2026', present: 23, needed: 24, solved: '2030', solvedTennet: '2036'
+    });
     assert.match(decodeURIComponent(url), /withdrawal_service_area_id='OS OTERLEEK 10-2i'/);
     assert.equal(await scenario.loadWaitingList(reply([]), 'Delft 3'), null);
 });
@@ -201,6 +204,23 @@ test('a card never stays silent about a waiting list that is not in the data', (
     assert.match(evaluate('electrificationWaitingMarkup({ mw: null })'), /not in our data/);
     assert.match(evaluate('electrificationWaitingMarkup({ mw: 0 })'), /0 MW/);
     assert.match(evaluate("electrificationWaitingMarkup({ mw: 5.2, requests: 15, year: '2026' })"), /5,2 MW, 15 requests/);
+});
+
+test('a card shows the needed capacity of the grid operator, with a warning when the station is full', () => {
+    const { evaluate } = panelContext();
+    const markup = (list) => evaluate(`electrificationNeededMarkup(${JSON.stringify(list)})`).replace(/\s+/g, ' ');
+    assert.match(markup({ needed: 40, present: 40, year: '2026' }), /warning.*40 MW, with 40 MW present \(2026\).*not a measured load/);
+    assert.match(markup({ needed: 17, present: 19, year: '2026' }), /class="electrification-note".*17 MW, with 19 MW present/);
+    assert.match(markup(null), /not in our data/);
+    [{ needed: null, present: null }, { needed: 5, present: null }].forEach((list) => assert.match(markup(list), /not published/));
+});
+
+test('the view buttons are hidden when there is one view', () => {
+    const { elements, evaluate } = panelContext();
+    for (const [views, hidden] of [[['added_load'], true], [['added_load', 'metrics', 'full'], false], [[], true]]) {
+        evaluate(`electrificationViews = ${JSON.stringify(views)}; updateElectrificationControls();`);
+        assert.equal(elements['electrification-views'].hidden, hidden);
+    }
 });
 
 test('the limit badge depends on both power factors', () => {
@@ -320,17 +340,36 @@ test('the note under the table explains the hours and names the winter of the st
     }
 });
 
-test('only the station with an outdated supply area has a note, with a warning where its load is shown', () => {
+test('only the station with an outdated supply area has its own note, and one note says why no loads are shown', () => {
     const { REGIONS } = require('../policy-tool-frontend/regions.js');
     const { evaluate } = panelContext();
     evaluate(`electrificationRegion.stationNotes = ${JSON.stringify(REGIONS.alkmaar.stationNotes)};
         electrificationCongestionMarkup = electrificationPeakMarkup = electrificationWintersMarkup = electrificationBadge = () => '';`);
-    const markup = (id, congestion) => evaluate(`electrificationAreaMarkup(${JSON.stringify({
+    const markup = (id, status = 'no_station_series') => evaluate(`electrificationAreaMarkup(${JSON.stringify({
         supply_area_id: id, added_peak_pct_of_limit: null, added_peak_kw: 0, added_electricity_kwh: 0,
-        postcodes_included: 1, postcodes_in_area: 1, limit: null, station_status: 'available', series: null, congestion
+        postcodes_included: 1, postcodes_in_area: 1, limit: null, station_status: status, series: null, congestion: null
     })})`).replace(/\s+/g, ' ');
-    assert.match(markup('OS OUDORP 10-1i', [{}]), /OS HEILOO 10-1i.*Do not rely on them/);
-    assert.match(markup('OS OUDORP 10-1i', null), /OS HEILOO 10-1i/);
-    assert.doesNotMatch(markup('OS OUDORP 10-1i', null), /Do not rely/);
-    assert.doesNotMatch(markup('OS ALKMAAR 10-1i', [{}]), /HEILOO/);
+    assert.match(markup('OS OUDORP 10-1i'), /OS HEILOO 10-1i/);
+    assert.doesNotMatch(markup('OS OUDORP 10-2i'), /HEILOO|undefined/);
+    // Without a note for the region, a card says it itself; with one, no card repeats it.
+    assert.match(markup('OS WARMENHUIZEN 10-1i'), /Heat results only/);
+    evaluate(`electrificationRegion.loadNote = ${JSON.stringify(REGIONS.alkmaar.loadNote)};`);
+    assert.doesNotMatch(markup('OS WARMENHUIZEN 10-1i'), /Heat results only/);
+    const limits = (area) => evaluate(`electrificationLimitsMarkup(${JSON.stringify({
+        provenance: { load_year: 2023 }, supply_areas: [area] })})`).replace(/\s+/g, ' ');
+    assert.match(limits({ series: null, congestion: null }), /Station loads are not shown, because.*7 to 21% too low, and at the Boekelermeer business park it is much too high/);
+    assert.doesNotMatch(limits({ series: null, congestion: [{}] }), /not shown/);
+});
+
+test('the wind note names only the stations whose load is shown', () => {
+    const { REGIONS } = require('../policy-tool-frontend/regions.js');
+    const { evaluate } = panelContext();
+    evaluate(`electrificationRegion.windNote = ${JSON.stringify(REGIONS.alkmaar.windNote)};`);
+    const note = (...areas) => evaluate(`electrificationWindNote(${JSON.stringify({ supply_areas: areas
+        .map(([id, series]) => ({ supply_area_id: id, series, congestion: null })) })})`);
+    assert.match(note(['OS OTERLEEK 10-2i', {}], ['OS ALKMAAR 10-1i', {}]), /^ OS OTERLEEK 10-2i: the hours above capacity can be somewhat too low/);
+    assert.equal(note(['OS OTERLEEK 10-2i', null]), '');
+    // Its turbines have ordinary rotors: the wind part is not too high there.
+    assert.equal(note(['OS OTERLEEK 10-4i', {}]), '');
+    assert.equal(note(['OS OUDORP 10-1i', {}], ['OS ALKMAAR 10-1i', {}]), '');
 });

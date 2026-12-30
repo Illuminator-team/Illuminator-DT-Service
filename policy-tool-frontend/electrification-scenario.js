@@ -87,7 +87,7 @@
         return `about ${(Math.round(hours / step) * step).toLocaleString('nl-NL')}`;
     }
 
-    // The waiting list of a supply area on the capacity map; null when the map does not have the area.
+    // The waiting list and the capacities of a supply area on the capacity map; null when the map does not have the area.
     async function loadWaitingList(fetchImpl, areaId) {
         const filter = encodeURIComponent(`withdrawal_service_area_id='${String(areaId).replaceAll("'", "''")}'`);
         const { features } = await requestJson(fetchImpl, '/geoserver/rdp/ows?service=WFS&version=2.0.0&request=GetFeature'
@@ -95,6 +95,7 @@
         const area = features?.[0]?.properties;
         return area ? {
             mw: area.queue_withdrawal_mw, requests: area.unique_requests_withdrawal, year: area.source_reference_period,
+            present: area.existing_transport_capacity_withdrawal_mw, needed: area.required_transport_capacity_withdrawal_mw,
             solved: area.year_solved_withdrawal, solvedTennet: area.tennet_year_solved_withdrawal
         } : null;
     }
