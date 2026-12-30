@@ -469,6 +469,10 @@ test('the neighbourhoods are ranked, and their postcodes are the selection', () 
     const { stations } = impactPage(impactResult([impactArea('A', 3000)], { groups: [group('BU1', 1000), group('BU2', 2000)] }), [['A', FULL]], parts);
     assert.ok(stations.indexOf('Two') < stations.indexOf('One'));
     assert.match(stations, /do not have to add up to the station.*Not in the list of CBS: 1899ZZ/);
+    assert.doesNotMatch(stations, /without a known station/);
+    const loose = impactPage(impactResult([impactArea('A', 3000)], { groups: [group('BU1', 1000), group('BU2', 2000)],
+        excluded: [{ pc6: '1811AC', reason: 'no_published_supply_area' }] }), [['A', FULL]], parts);
+    assert.match(loose.stations, /Postcodes without a known station count here, but not for a station\./);
     // The first eight are shown; one more is not "1 more neighbourhoods".
     for (const [count, text] of [[9, /<summary>1 more neighbourhood<\/summary>/], [10, /<summary>2 more neighbourhoods<\/summary>/]]) {
         const many = Array.from({ length: count }, (_, i) => ({ id: `B${i}`, name: `N${i}`, postcodes: ['1811AA'] }));
