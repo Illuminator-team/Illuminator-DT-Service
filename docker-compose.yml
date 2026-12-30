@@ -115,7 +115,7 @@ services:
     tmpfs:
       - /tmp:size=64m,mode=1777
     volumes:
-      - pv-raw-cache:/app/data/raw
+      - pv-raw-cache-2026-12:/app/data/raw
     restart: "no"
 
   pv-api:
@@ -135,7 +135,7 @@ services:
       PV_OUTPUT_DIR: /app/data/processed/pv_capacity
       PV_IMAGE_IDENTITY: ghcr.io/jortgroen/pv-map-api@sha256:d35b73fc88dcdb959f8084ede6348e148039ab530282ac1e779a58f6129cf428
     volumes:
-      - pv-raw-cache:/app/data/raw:ro
+      - pv-raw-cache-2026-12:/app/data/raw:ro
       - pv-generated-outputs:/app/data/processed/pv_capacity
     depends_on:
       pv-init:
@@ -1042,7 +1042,8 @@ volumes:
   grafana-data:
   volumes:
   transformer-profile-cache:
-  pv-raw-cache:
+  pv-raw-cache:  # sources of July 2026, kept for rollback
+  pv-raw-cache-2026-12:
   pv-generated-outputs:
   grid-crosswalk-data:
   grid-model-data:
