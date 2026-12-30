@@ -28,7 +28,13 @@ end in `_2023` because the page, the layer and the builder share them with Alkma
   zero gas. Shared boilers probably do: in Gillisbuurt all homes are heated with gas according to CBS,
   while a small connection there uses 136 m3 on average. The municipality confirms gas block heating
   for Poptahof ([answers of 2021](https://www.delft.nl/sites/default/files/2021-09/Vragen-en-antwoorden-stadsgesprek-warmteplan-19-mei-2021.pdf),
-  question 12). `compare_buurten.py` makes this comparison per neighbourhood.
+  question 12). `compare_buurten.py` makes this comparison per neighbourhood. `check_cbs.py` gives the 1.00;
+  it needs a file of the whole municipality, not the three supply areas of the page:
+
+  ```sh
+  python make_energy_file.py bag.jsonl congestie_pc6.csv all all.csv Stedin=stedin.csv
+  python check_cbs.py all.csv congestie_pc6.csv Delft GM0503
+  ```
 - A postcode only gets values of its own operator. For Delft that is Stedin; 48 postcodes have no gas
   value and 19 no electricity value.
 - A wide postcode range gives the same average to all its postcodes, so the map looks more precise
