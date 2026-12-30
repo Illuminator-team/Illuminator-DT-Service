@@ -32,7 +32,11 @@ services:
 
 #  --------------------------------------- PLAYGROUND ---------------------------------------
   policy-tool-frontend:
-      image: nginx@sha256:4914b6d4001f5e5b0543ff428395c5ed68f636cd0316559d5f510bc2ec07f8ca # nginx:1.31.11-alpine-slim
+      # nginx 1.31.11-alpine-slim.
+      # TEMPORARY: built from images/nginx, the official image plus current Alpine package updates;
+      # back to nginx@<digest> once an official image ships with them.
+      image: ${COMPOSE_PROJECT_NAME}-nginx
+      build: ./images/nginx
       volumes:
         # Mount HTML/JS/CSS code
         - ./policy-tool-frontend:/usr/share/nginx/html/dashboard:ro
@@ -639,7 +643,11 @@ services:
   ## Use Redis streams for data access of micro-services in real-time.
   ## -----------------------------------------------------------------
   redis:
-    image: redis@sha256:82403a0812a51faf6779f8d0dbe25ea85279ec7d49d24a3c78a65e9d8a87fa5f # redis:7.2.17-alpine, build of 2026-11-09
+    # redis:7.2.17-alpine, build of 2026-11-09.
+    # TEMPORARY: built from images/redis, the official image plus current Alpine package updates;
+    # back to redis@<digest> once an official image ships with them.
+    image: ${COMPOSE_PROJECT_NAME}-redis
+    build: ./images/redis
     # The password is written to a config file at start instead of being passed
     # as a command-line argument, which any user on the host can read with `ps`.
     environment:
@@ -774,7 +782,11 @@ services:
   ## Use grafana for visualization of data in the timescale DB.
   ## ----------------------------------------------------------
   grafana:
-    image: grafana/grafana@sha256:5cf32674cdaa0bea5946ed2cfa4aa99ed7dc14e1665f365d6b45828e1c3d6e29 # 13.0.16 (grafana/grafana is the OSS image; grafana-oss gets no updates since 13.0.2)
+    # Grafana 13.0.16 (grafana/grafana is the OSS image; grafana-oss gets no updates since 13.0.2).
+    # TEMPORARY: built from images/grafana, the official image plus current Alpine package updates;
+    # back to grafana/grafana@<digest> once an official image ships with them.
+    image: ${COMPOSE_PROJECT_NAME}-grafana
+    build: ./images/grafana
     environment:
       # Not published through Traefik (the dashboard does not use Grafana).
       # Use it through an SSH tunnel: ssh -L 3300:127.0.0.1:3300 <server>, then
