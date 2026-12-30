@@ -54,11 +54,17 @@ is what was asked for, and it needs nothing new on the server.
 | `GET /jobs/{id}`, `/jobs/{id}/results` | always 404 "no such job": nothing is stored |
 
 - **Inputs:** `postcodes`, `electrified_fraction`, `cop`, `winter`, `region`, `view` and `groups`, with the
-  same names and limits as now, such as 1,500 postcodes.
+  same names and limits as now, such as 1,500 postcodes. Values are given in the request. The standard
+  wants an input that is an object to be wrapped, so each group is written as `{"value": {...}}`; the
+  description of the process shows this with an example.
+- **No inputs by link, on purpose.** The standard also asks that an input can be a link that the server
+  fetches (requirement 18, part B). We refuse those with a clear error: our server must never open an
+  address that a caller names. So this requirement is not met, and the service description says so.
 - **Output:** one, `result`: the present JSON answer. For one output the standard returns it directly by
   default, or inside a document if the client asks for that.
-- **Only direct answers.** The largest run, 1,500 postcodes in full detail, took 0.3 seconds in a test. The standard allows a process that only runs
-  synchronously, so no queue, no storage and no job list are needed.
+- **Only direct answers.** The largest run, 1,500 postcodes in full detail, took 0.3 seconds in a test.
+  The standard allows a process that only runs synchronously, so no queue, no storage and no job list
+  are needed.
 - **Declared parts:** Core, JSON, the OGC process description and OpenAPI 3.0. Not: job list, callback,
   dismiss.
 - **Same rules as the dashboard:** at most two runs at once, and never more detail than
@@ -71,7 +77,8 @@ is what was asked for, and it needs nothing new on the server.
 **Done when**
 - the answer equals that of the present address for both cities, all views and both winters
 - refused requests give the error form of the standard, with the same reasons as now
-- the OGC test suite for Processes 1.0 passes, or each failure is explained
+- groups work in the wrapped form, and an input by link is refused without any request going out
+- the OGC test suite for Processes 1.0 passes, except for inputs by link; any other failure is explained
 
 GeoServer also has a module for Processes. It is not used: it is a community module, it would run our
 calculation in a second place, and it brings general processes that we do not want to open up.
@@ -105,8 +112,6 @@ release since February 2024.
 - the features in the tiles equal those of the layer, for a sample of places and zoom levels
 - a table outside the list cannot be reached
 - the OGC test suite for Tiles 1.0 passes, or each failure is explained
-
-**Decide after step 2** whether Tiles is worth an extra container. The dashboard works without it.
 
 ## For every step
 
