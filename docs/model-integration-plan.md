@@ -19,7 +19,7 @@ The current `policy-tool-backend` contains early residential-load, electrificati
 - The backend currently exposes `GET /simulate/{pc6}` and writes `pc6_profile_<PC6>.csv` into a shared processed-data volume.
 - The frontend fetches the simulation endpoint, then reads the generated CSV from `/dashboard/processed`.
 - The dashboard currently loads the checked-in `policy-tool-frontend/data/alkmaar_energy_map.geojson` directly into Leaflet. The current PC6 energy layer is not loaded from PostGIS or GeoServer.
-- That GeoJSON was produced offline by `policy-tool-frontend/helper scripts/layer_maker.py`, which joins PDOK PC6 polygons to energy attributes.
+- That GeoJSON was produced offline by `source-data/alkmaar-vng/scripts/layer_maker.py`, which joins PDOK PC6 polygons to energy attributes.
 - The current backend mixes API/orchestration glue, consumption/heat/PV profile behavior, local file ingestion, and direct PVGIS fetching. It does not currently publish the PC6 layer to GeoServer or calculate transformer congestion.
 - The existing RDP `layer-publisher` and live GeoServer currently publish only the separate tutorial `rdp:solar_panel_layer`; they are not the publication path for the policy-tool PC6 map.
 
