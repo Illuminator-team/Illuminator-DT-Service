@@ -157,7 +157,7 @@
       "title": "PV Capacity",
       "description": "Model-estimated installed PV capacity per CBS buurt in gemeente Alkmaar.",
       "origin": {
-        "period": "CBS totals of the latest available year, spread over neighbourhoods with figures of 2022",
+        "period": "CBS totals of 2025, spread over neighbourhoods with figures of 2022",
         "credit": "CBS solar power statistics, CBS neighbourhoods 2024, 3DBAG, and BAG of Kadaster; calculated by our model.",
         "licence": "CC BY 4.0"
       },
