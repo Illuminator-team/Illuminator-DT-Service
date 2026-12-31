@@ -54,6 +54,8 @@ LOOPBACK_PORTS = {
 }
 
 IMAGE_DIGEST = re.compile(r"^.+@sha256:[0-9a-f]{64}$")
+GEOSERVER_SERVICE = "geo"
+ROUTE_METHOD = re.compile(r"Method\(`([A-Z]+)`\)")
 FIXTURE_MARKERS = ("--fixture", "--allow-fixture", "tests/fixtures")
 
 
@@ -65,6 +67,47 @@ def _published_port(port: dict[str, Any]) -> int | None:
         return int(value)
     except (TypeError, ValueError):
         return None
+
+
+def _traefik_labels(service: dict[str, Any]) -> dict[str, str]:
+    labels = service.get("labels") or {}
+    if isinstance(labels, list):
+        labels = dict(item.split("=", 1) for item in labels if "=" in item)
+    return {str(key): str(value) for key, value in labels.items()}
+
+
+def _middleware_names(labels: dict[str, str], kind: str) -> set[str]:
+    prefix = "traefik.http.middlewares."
+    return {
+        key[len(prefix):].split(".", 1)[0]
+        for key in labels
+        if key.startswith(prefix) and f".{kind}." in key
+    }
+
+
+def _geoserver_route_errors(services: dict[str, Any]) -> list[str]:
+    """Public GeoServer routes need a request limit; public OGC API routes only read."""
+    labels = _traefik_labels(services.get(GEOSERVER_SERVICE, {}))
+    if labels.get("traefik.enable", "").lower() != "true":
+        return []
+    errors: list[str] = []
+    ratelimits = _middleware_names(labels, "ratelimit")
+    allowlists = _middleware_names(labels, "ipallowlist")
+    routers = sorted(
+        key.split(".")[3]
+        for key in labels
+        if key.startswith("traefik.http.routers.") and key.endswith(".rule")
+    )
+    for router in routers:
+        rule = labels[f"traefik.http.routers.{router}.rule"]
+        middlewares = set(labels.get(f"traefik.http.routers.{router}.middlewares", "").split(","))
+        if middlewares & allowlists:
+            continue  # open to the allowlisted networks only
+        if not middlewares & ratelimits:
+            errors.append(f"public GeoServer route {router} must use a request limit")
+        if "/ogc" in rule and set(ROUTE_METHOD.findall(rule)) != {"GET", "HEAD"}:
+            errors.append(f"public GeoServer route {router} to the OGC APIs must accept GET and HEAD only")
+    return errors
 
 
 def validate_release_compose(config: dict[str, Any]) -> list[str]:
@@ -106,6 +149,7 @@ def validate_release_compose(config: dict[str, Any]) -> list[str]:
                     f"{service_name} diagnostic port {published} must bind to loopback"
                 )
 
+    errors.extend(_geoserver_route_errors(services))
     return errors
 
 
@@ -124,7 +168,8 @@ def main() -> int:
 
     print(
         "Production Compose contract passed: real-source Grid, immutable model "
-        "images, no fixtures, and loopback-only diagnostic ports."
+        "images, no fixtures, loopback-only diagnostic ports, and rate-limited "
+        "public GeoServer routes."
     )
     return 0
 
