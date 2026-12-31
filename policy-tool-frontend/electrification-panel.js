@@ -28,6 +28,8 @@ const electrificationElement = (id) => document.getElementById(`electrification-
 const electrificationNumber = (value, digits = 0) => Number(value).toLocaleString('nl-NL', {
     minimumFractionDigits: digits, maximumFractionDigits: digits
 });
+// '1 request', '2 requests'
+const electrificationCount = (count, word) => `${electrificationNumber(count)} ${word}${count === 1 ? '' : 's'}`;
 
 function setElectrificationStatus(message = '', state = '') {
     const status = electrificationElement('status');
@@ -438,7 +440,7 @@ function electrificationWaitingMarkup(list) {
     }
     if (list.mw === 0) return '<p class="electrification-note">Waiting list for more electricity use: 0 MW.</p>';
     return `<p class="electrification-warning">Waiting list for more electricity use:
-        ${electrificationNumber(list.mw, 1)} MW, ${electrificationNumber(list.requests)} requests (${escapeHtml(list.year)}).
+        ${electrificationNumber(list.mw, 1)} MW, ${electrificationCount(list.requests, 'request')} (${escapeHtml(list.year)}).
         Expected to be solved in ${escapeHtml(list.solved || 'an unknown year')} by the grid operator and
         ${escapeHtml(list.solvedTennet || 'an unknown year')} by TenneT. A small added peak, or needed capacity below the present
         capacity, does not mean that there is room for new connections.</p>`;

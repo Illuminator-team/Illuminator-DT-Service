@@ -42,7 +42,7 @@ PV_PROFILE_ID = "pv_production_BU03610302_koersvaste_middenweg_2035"
 PV_PROFILE_VERSION = "1.1.0+0123456789abcdef"
 CONGESTION_IMAGE = (
     "ghcr.io/jortgroen/congestion-backend@sha256:"
-    "e25d1d58a85b27bfa93231f39d929a5a39d181b44ebda795bca4bc89b621ef90"
+    "1d36c83e803c22490a9441d5f24fa244a3d307b849404ce9754efc5cad1bb474"
 )
 GRID_CROSSWALK_IMAGE = (
     "ghcr.io/jortgroen/liander-grid-crosswalk@sha256:"
