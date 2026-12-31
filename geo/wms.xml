@@ -24,9 +24,9 @@
   <dynamicStylingDisabled>false</dynamicStylingDisabled>
   <featuresReprojectionDisabled>false</featuresReprojectionDisabled>
   <maxBuffer>0</maxBuffer>
-  <maxRequestMemory>0</maxRequestMemory>
-  <maxRenderingTime>0</maxRenderingTime>
-  <maxRenderingErrors>0</maxRenderingErrors>
+  <maxRequestMemory>65536</maxRequestMemory>
+  <maxRenderingTime>60</maxRenderingTime>
+  <maxRenderingErrors>1000</maxRenderingErrors>
   <cacheConfiguration>
     <enabled>false</enabled>
     <maxEntries>1000</maxEntries>

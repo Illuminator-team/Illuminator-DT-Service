@@ -955,7 +955,13 @@ services:
       - "traefik.http.routers.geoserver-ows.service=service-geoserver"
       # Public OGC requests are served anonymously: any Authorization header is dropped.
       - "traefik.http.middlewares.geoserver-anonymous.headers.customrequestheaders.Authorization="
-      - "traefik.http.routers.geoserver-ows.middlewares=geoserver-anonymous"
+      # At most 600 requests a minute per client address on average, bursts up to 400. One page load asks
+      # 13 to 17 whole layers within a few seconds, so a burst of 400 leaves room for about 20 people loading
+      # the page at once behind one address.
+      - "traefik.http.middlewares.geoserver-ows-ratelimit.ratelimit.average=600"
+      - "traefik.http.middlewares.geoserver-ows-ratelimit.ratelimit.period=1m"
+      - "traefik.http.middlewares.geoserver-ows-ratelimit.ratelimit.burst=400"
+      - "traefik.http.routers.geoserver-ows.middlewares=geoserver-ows-ratelimit,geoserver-anonymous"
       # Everything else under /geoserver (web admin, REST API, login, GeoWebCache): TU Delft network only
       # (docker-compose.local.yml widens this to local addresses for development and CI).
       - "traefik.http.middlewares.geoserver-admin-allowlist.ipallowlist.sourcerange=130.161.0.0/16,131.180.0.0/16,145.94.0.0/16"
