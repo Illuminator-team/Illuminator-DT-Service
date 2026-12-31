@@ -13,7 +13,11 @@ services:
       traefik.http.routers.policy-router.rule: (Host(`localhost`) || Host(`127.0.0.1`) || Host(`illuminator.localhost`)) && PathPrefix(`/policy-api`)
       traefik.http.routers.policy-router.entrypoints: web
       traefik.http.routers.policy-router.tls: "false"
+      # Local requests reach Traefik from loopback or a Docker network, not from the TU Delft network.
+      traefik.http.middlewares.policy-tu-only.ipallowlist.sourcerange: 127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
 
+  # The local model routes accept every method (no Method() in the rule): the smoke tests start model
+  # runs through the proxy. The public routes in docker-compose.yml accept GET and HEAD only.
   pv-api:
     labels:
       traefik.http.routers.pv-api.rule: (Host(`localhost`) || Host(`127.0.0.1`) || Host(`illuminator.localhost`)) && PathPrefix(`/models/pv`)
@@ -76,6 +80,9 @@ services:
       traefik.http.routers.congestion-api.rule: (Host(`localhost`) || Host(`127.0.0.1`) || Host(`illuminator.localhost`)) && PathPrefix(`/models/congestion`)
       traefik.http.routers.congestion-api.entrypoints: web
       traefik.http.routers.congestion-api.tls: "false"
+      traefik.http.routers.congestion-scenario.rule: (Host(`localhost`) || Host(`127.0.0.1`) || Host(`illuminator.localhost`)) && Path(`/models/congestion/scenarios/electrification`) && Method(`POST`)
+      traefik.http.routers.congestion-scenario.entrypoints: web
+      traefik.http.routers.congestion-scenario.tls: "false"
 
   grafana:
     environment:
