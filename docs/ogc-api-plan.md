@@ -31,8 +31,8 @@ public layers that is set on purpose.
   today. Every layer on the list must be meant for the public and have a readable title, a source, a year and
   the licence of its source. A test fails if the service shows a layer that is not on the list.
   `solar_panel_layer` is public but not used by the dashboard: keep it or hide it.
-- **Settings:** a maximum number of features per answer, read only, and the draft parts of the standard
-  stay off.
+- **Settings:** at most 50,000 features per answer (the largest layer has 28,057), read only, and the draft
+  parts of the standard stay off. Coordinates in degrees or in the Dutch system (EPSG:28992).
 - **Memory:** little is expected, since it runs in the present GeoServer (1.6 GB in use). Measure it on
   the copy.
 - **Main risk:** it needs a new GeoServer image and a restart, and a restart of the live GeoServer with
@@ -163,8 +163,7 @@ nothing else.
 1. Build and test on a copy, not on the live server.
 2. Review of the change, and a look by the server's security session at every new address.
 3. Go live after the owner's yes. Compare all layers and pages before and after.
-4. No fixed server name in the links inside the answers: use the configured or forwarded name, because
-   municipalities may get another host name later.
+4. No fixed server name in the links inside the answers: use the configured or forwarded name.
 5. Way back: the previous image and commit. For Tiles: stop the container.
 
 ## Later

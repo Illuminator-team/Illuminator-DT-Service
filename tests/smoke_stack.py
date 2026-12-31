@@ -7,6 +7,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 PC6_LAYER = "policy_tool_pc6_energy"
 PV_LAYER = "pv_capacity"
@@ -1706,6 +1707,34 @@ def check_consumption_layer(client: SmokeClient) -> None:
     )
 
 
+def check_ogc_features(client: SmokeClient) -> None:
+    """Exactly the layers of the manifest, each with its text, and the same features as through WFS."""
+    manifest = json.loads((Path(__file__).resolve().parents[1] / "layer-publisher/layer-manifest.json").read_text())
+    expected = {layer["geoserver_layer"]: layer for layer in manifest["layers"]}
+    service = "/geoserver/rdp/ogc/features/v1"
+    collections = {item["id"]: item for item in client.get_json(f"{service}/collections?f=application/json")["collections"]}
+    require(collections.keys() == expected.keys(), f"OGC Features layers drift: {collections.keys() ^ expected.keys()}")
+    for name, layer in expected.items():
+        text = collections[name].get("description", "")
+        require(layer["origin"]["credit"] in text and "Licence" in text, f"{name} has no source or licence in its text")
+    items = client.get_json(f"{service}/collections/{PC6_LAYER}/items?limit=5&f=application/geo%2Bjson")
+    query = urllib.parse.urlencode(
+        {
+            "service": "WFS", "version": "2.0.0", "request": "GetFeature", "typeNames": f"rdp:{PC6_LAYER}",
+            "outputFormat": "application/json", "srsName": "EPSG:4326",
+        }
+    )  # fmt: skip
+    through_wfs = {item["id"]: item for item in client.get_json(f"/geoserver/rdp/ows?{query}")["features"]}
+    require(len(items["features"]) == 5, "OGC Features ignores the limit")
+    require(items["numberMatched"] == len(through_wfs), "OGC Features and WFS differ in number")
+    for item in items["features"]:
+        same = through_wfs[item["id"]]
+        require(
+            item["properties"] == same["properties"] and item["geometry"] == same["geometry"],
+            "OGC Features and WFS differ",
+        )
+
+
 def check_dashboard(client: SmokeClient) -> None:
     status, dashboard, _ = client.get("/dashboard/")
     require(status == 200, "Dashboard did not load")
@@ -1932,6 +1961,7 @@ def main() -> int:
     check_heat_layers(client, args.expected_heat_data_mode)
     check_ev_layer(client)
     check_consumption_layer(client)
+    check_ogc_features(client)
     check_transformer_profile_orchestration(client, args.expected_grid_data_mode)
     check_pv_transformer_profile_orchestration(client, args.expected_grid_data_mode)
     check_dashboard(client)
