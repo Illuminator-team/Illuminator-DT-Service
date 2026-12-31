@@ -12,6 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "region-data"))
 
 from make_energy_file import Row, number, row_of  # noqa: E402
+from update_alkmaar_energy import main as update  # noqa: E402
 from set_alkmaar_values import main as fill_map  # noqa: E402
 from set_alkmaar_values import values  # noqa: E402
 
@@ -84,7 +85,50 @@ class AlkmaarValuesTest(unittest.TestCase):
         # The source is no longer in the repository, so its values are fixed by their checksum.
         features = json.loads((DATA / "alkmaar_energy_map.geojson").read_text())["features"]
         values_ = sorted((p["postcode6"], p["p6_gasm3_2023"], p["p6_kwh_2023"], p["p6_kwh_productie_2023"]) for p in (f["properties"] for f in features))
-        self.assertEqual(hashlib.sha256(json.dumps(values_).encode()).hexdigest(), "3d4341392e0ff78e82267e3507d46c9730f5cdcd3556b1912937ebc8cb2989ec")
+        self.assertEqual(hashlib.sha256(json.dumps(values_).encode()).hexdigest(), "2f4f0f1bbfcfa6bc2656d155dd78bee85a43e42e8e0243f1fdebefb9c590b172")
+
+
+class UpdateTest(unittest.TestCase):
+    """Invented addresses and rows: a single postcode, a range of two, and a postcode whose row is gone."""
+
+    COLUMNS = ("numid", "postcode", "gebruiksdoelen", "netbeheerder", "gas_ean_count", "p6_gasm3_2023", "p6_gas_aansluitingen_2023", "p6_kwh_2023", "p6_kwh_productie_2023")
+
+    def run_update(self, folder, count):
+        folder = Path(folder)
+        rows = [(f"{pc}{i:02}", pc, "woonfunctie", "liander", "1", "1000", "12", "2000", "0") for pc in ("1811AA", "1811AB", "1811AC", "1811AE") for i in range(12)]
+        rows += [(f"1811AD{i}", "1811AD", "woonfunctie", "liander", "0", "0", "0", "2000", "0") for i in range(3)]
+        (folder / "old.csv").write_text("\n".join(";".join(r) for r in (self.COLUMNS, *rows)) + "\n")
+
+        def liander(name, column, *found):
+            head = ("AANSLUITINGEN_AANTAL", "POSTCODE", "POSTCODE_EIND", "PRODUCTSOORT", column)
+            (folder / name).write_text("\n".join('"' + "\t".join(r) + '"' for r in (head, *found)) + "\n")
+
+        liander("use.csv", "SJA GEMIDDELD", (count, "1811AA", "1811AA", "GAS", "900.0"), ("20", "1811AB", "1811AD", "GAS", "800.0"), ("51", "1811AA", "1811AE", "ELK", "2500.0"))
+        liander("feed.csv", "SJI GEMIDDELD", ("51", "1811AA", "1811AE", "ELK", "0.0"))
+        (folder / "stedin.csv").write_text("POSTCODE_VAN;POSTCODE_TOT;PRODUCTSOORT;AANSLUITINGEN_AANTAL;FYSIEKE_STATUS_PERC;SJA_GEMIDDELD;SJI_GEMIDDELD\n")
+        line = '{ "type": "Feature", "properties": { "postcode6": "%s", "p6_gasm3_2023": 1, "p6_kwh_2023": 2, "p6_kwh_productie_2023": 3 }, "geometry": null }'
+        (folder / "map.geojson").write_text('{ "type": "FeatureCollection", "features": [\n' + ",\n".join(line % f"1811A{x}" for x in "ABCDE") + "\n] }\n")
+        files = [str(folder / name) for name in ("old.csv", "use.csv", "feed.csv", "stedin.csv", "map.geojson", "new.csv", "rows.json")]
+        with contextlib.redirect_stdout(io.StringIO()):
+            update(*files, "invented-1")
+        found = [tuple(f["properties"].values()) for f in json.loads((folder / "map.geojson").read_text())["features"]]
+        return found, json.loads((folder / "rows.json").read_text())
+
+    def test_values_and_marks(self):
+        with tempfile.TemporaryDirectory() as folder:
+            found, rows = self.run_update(folder, "12")
+        self.assertEqual(
+            found,
+            [("1811AA", 900.0, 2500.0, 0.0), ("1811AB", 800.0, 2500.0, 0.0), ("1811AC", 800.0, 2500.0, 0.0), ("1811AD", 0.0, 2500.0, 0.0), ("1811AE", None, 2500.0, 0.0)],
+        )
+        self.assertEqual(rows["package_version"], "invented-1")
+        self.assertEqual(rows["postcodes"]["1811AA"]["gas"], ["1811AA", "1811AA", 12])
+        self.assertEqual(rows["postcodes"]["1811AB"]["gas"], ["1811AB", "1811AD", 20])
+        self.assertNotIn("gas", rows["postcodes"]["1811AD"])
+
+    def test_it_stops_when_connections_get_lost(self):
+        with tempfile.TemporaryDirectory() as folder, self.assertRaisesRegex(SystemExit, "total of connections"):
+            self.run_update(folder, "30")
 
 
 if __name__ == "__main__":

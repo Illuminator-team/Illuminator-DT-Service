@@ -603,3 +603,20 @@ test('a load around the capacity is never called below it', () => {
     assert.match(evaluate(`electrificationCongestionMarkup(${JSON.stringify({ congestion: [item(1, 0, 30), item(0.95, 4, 60)] })}, null)`),
         /around the capacity → about 30/);
 });
+
+test('the notes on the gas figures belong to one data package', () => {
+    const file = path.join(__dirname, '../policy-tool-frontend/electrification-panel.js');
+    const source = fs.readFileSync(file, 'utf8');
+    const cut = (name) => source.slice(source.indexOf(`function ${name}`), source.indexOf('\n}\n', source.indexOf(`function ${name}`)) + 3);
+    const context = { electrificationRegion: { energyPackage: 'a-2', note: 'Known.' }, electrificationNumber: String };
+    vm.runInNewContext(cut('electrificationSourceNote') + cut('electrificationSharedNote'), context);
+    const result = (version) => ({ provenance: { package_version: version } });
+    assert.equal(context.electrificationSourceNote(result('a-2')), 'Known.');
+    assert.equal(context.electrificationSourceNote(result('a-1')), 'Gas use: data package a-1.');
+    const rows = { package_version: 'a-2', postcodes: { '1811AA': { gas: ['1811AA', '1811AB', 30] }, '1811AC': { gas: ['1811AC', '1811AC', 12] } } };
+    const note = context.electrificationSharedNote(result('a-2'), new Set(['1811AA', '1811AC', '1811AD']), rows);
+    assert.match(note, /shared with neighbouring postcodes for 1/);
+    assert.match(note, /fewer than 20 connections for 1/);
+    assert.equal(context.electrificationSharedNote(result('a-1'), new Set(['1811AA']), rows), '');
+    assert.equal(context.electrificationSharedNote(result('a-2'), new Set(['1811AD']), rows), '');
+});

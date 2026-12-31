@@ -2,7 +2,7 @@
 
 usage: set_alkmaar_values.py ENERGY.csv MAP.geojson
 
-ENERGY.csv is the export per address of the VNG energy data (gemeentecode GM0361). The first map took the mean over
+ENERGY.csv is the address file: the VNG energy data (gemeentecode GM0361), or that file after update_alkmaar_energy.py. The first map took the mean over
 all addresses and counted addresses without gas as zero, so a postcode with few gas connections looked almost gas
 free. This gives the same average per gas connection as the scenario (congestion-backend) and the map of Delft:
 - gas: average over the gas connections; 0 without any gas connection; null with connections but no published value
@@ -30,7 +30,9 @@ def values(rows):
     if known:
         gas = round(sum(g * n for g, n in known) / sum(n for _, n in known), 3)
     published = [r for r in rows if number(r["p6_kwh_2023"]) > 0]
-    mean = lambda field: round(sum(number(r[field]) for r in published) / len(published), 3) if published else None
+    # An empty cell is not published; that differs from 0.
+    given = lambda field: [number(r[field]) for r in published if r[field] != ""]
+    mean = lambda field: round(sum(given(field)) / len(given(field)), 3) if given(field) else None
     return gas, mean("p6_kwh_2023"), mean("p6_kwh_productie_2023")
 
 

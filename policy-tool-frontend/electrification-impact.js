@@ -213,6 +213,6 @@ function impactMarkup(result, lists, neighbourhoods, earlier = null) {
         sources: `${result.provenance.synthetic ? 'INVENTED TEST DATA. ' : ''}${known.some(Boolean)
             ? 'Grid operator: Netbeheer Nederland capacity map. ' : ''}Policy: our model, in the weather of ${
             electrificationWinters.map(({ year }) => escapeHtml(year)).join(' and ')}. ${
-            result.groups ? 'Neighbourhoods: CBS 2026. ' : ''}${escapeHtml(electrificationRegion.note || '')}`
+            result.groups ? 'Neighbourhoods: CBS 2026. ' : ''}${escapeHtml(electrificationSourceNote(result))}`
     };
 }

@@ -211,6 +211,30 @@ function electrificationEfficiencyMarkup(result) {
         ${electrificationNumber(winter.outdoor_c_at_peak)} °C.</p>`;
 }
 
+// The notes on the gas figures belong to one data package. With another package only its name is shown.
+function electrificationSourceNote({ provenance }) {
+    const expected = electrificationRegion.energyPackage;
+    return expected && provenance.package_version !== expected
+        ? `Gas use: data package ${provenance.package_version}.` : electrificationRegion.note || '';
+}
+
+// How many selected postcodes have a gas average that comes from several postcodes or from few connections.
+function electrificationSharedNote({ provenance }, postcodes, rows) {
+    if (!rows || rows.package_version !== provenance.package_version) return '';
+    const shared = [...postcodes].map((pc) => rows.postcodes[pc]?.gas).filter(Boolean);
+    const single = shared.filter(([from, to]) => from === to).length;
+    const parts = [
+        shared.length - single ? `an average shared with neighbouring postcodes for ${electrificationNumber(shared.length - single)}` : '',
+        single ? `an average of fewer than 20 connections for ${electrificationNumber(single)}` : ''
+    ].filter(Boolean);
+    return parts.length ? `<p class="electrification-note">Gas use of the ${electrificationNumber([...postcodes].length)} selected
+        postcodes: ${parts.join(' and ')}. The result is less certain there.</p>` : '';
+}
+
+const electrificationRowsNote = (result) => electrificationSharedNote(
+    result, electrificationSelection, typeof energyRows === 'undefined' ? null : energyRows
+);
+
 // Above the figures when a large part of the selection is missing in them.
 function electrificationMissingMarkup({ postcodes_selected: selected, postcodes_with_gas_data: known }) {
     const missing = selected - known;
@@ -223,7 +247,8 @@ function electrificationDataNotes(result) {
     const excluded = ElectrificationScenario.excludedSummary(result.excluded);
     const noGas = ElectrificationScenario.noGasSummary(result.flagged, result.postcodes_selected);
     return `${noGas ? `<p class="electrification-warning">${escapeHtml(noGas)} ${escapeHtml(electrificationRegion.noGasNote || '')}</p>` : ''}
-        ${excluded.length ? `<p class="electrification-note">Limited data: ${escapeHtml(excluded.join('; '))}.</p>` : ''}`;
+        ${excluded.length ? `<p class="electrification-note">Limited data: ${escapeHtml(excluded.join('; '))}.</p>` : ''}
+        ${electrificationRowsNote(result)}`;
 }
 
 function electrificationHeatMarkup(result) {
@@ -260,6 +285,7 @@ function electrificationHeatMarkup(result) {
             ${electrificationNumber(result.postcodes_selected)} postcodes in the totals.
             ${leftOut}
             ${electrificationWeatherNote(heat, result.winter?.weather_year)}</p>
+        ${electrificationRowsNote(result)}
         ${electrificationEfficiencyMarkup(result)}`;
 }
 
@@ -602,7 +628,7 @@ function renderElectrificationResult(result) {
     showElectrificationWaitingLists();
     electrificationElement('sources').innerHTML = `${synthetic}${station ? `Model year of the station load: ${escapeHtml(result.provenance.load_year)}.` : ''}
         Added load is before grid losses.${station}${limits}
-        ${escapeHtml(electrificationRegion.note || '')}`;
+        ${escapeHtml(electrificationSourceNote(result))}`;
     // Keep the chosen chart when only the numbers changed.
     const choices = electrificationChartChoices(result);
     const kind = earlierChoice?.split(':')[0];
