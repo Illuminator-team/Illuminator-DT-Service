@@ -8,6 +8,11 @@
       "local_id": "layer:policy-tool:pc6-energy",
       "title": "Policy Tool PC6 Energy",
       "description": "Average annual gas use per gas connection, and average electricity use and feed-in per connection, by PC6 (2023). A gas value of 0 means no gas connection; empty values are not published.",
+      "origin": {
+        "period": "2023",
+        "credit": "Energy data of the Common Data Factory of VNG, from the figures of the grid operators for small connections.",
+        "licence": null
+      },
       "model": "policy-tool",
       "group": "consumption",
       "model_id": "legacy-policy-tool",
@@ -77,6 +82,11 @@
       "local_id": "layer:delft:pc6-energy",
       "title": "Delft PC6 Energy",
       "description": "Average annual gas and electricity use per connection by PC6, for the supply areas Delft 3, Delft 6 and Delft 7. Standard annual use on 1 January 2026; the field names end in 2023 because the layers share them. Empty values are not published by the source.",
+      "origin": {
+        "period": "1 January 2026",
+        "credit": "Stedin open data on small connections, adapted. Postcode areas: CBS 2024, © CBS, © Esri Nederland.",
+        "licence": "CC BY 4.0"
+      },
       "model": "delft-energy",
       "group": "consumption",
       "model_id": "delft-open-energy",
@@ -146,6 +156,11 @@
       "local_id": "layer:pv-map:capacity",
       "title": "PV Capacity",
       "description": "Model-estimated installed PV capacity per CBS buurt in gemeente Alkmaar.",
+      "origin": {
+        "period": "CBS totals of 2025, spread over neighbourhoods with figures of 2022",
+        "credit": "CBS solar power statistics, CBS neighbourhoods 2024, 3DBAG, and BAG of Kadaster; calculated by our model.",
+        "licence": "CC BY 4.0"
+      },
       "model": "pv",
       "group": "pv",
       "model_id": "pv-capacity-model",
@@ -252,6 +267,11 @@
       "local_id": "layer:grid-model:lines",
       "title": "Electricity Grid Lines",
       "description": "Registered and explicitly inferred Liander cable components from the grid topology model.",
+      "origin": {
+        "period": "retrieved 18 August 2026",
+        "credit": "Liander open data on the electricity grid, adapted: missing links are inferred by our model.",
+        "licence": "CC BY 4.0"
+      },
       "model": "grid",
       "group": "grid",
       "model_id": "https://reformers01.ewi.tudelft.nl/id/model/liander-grid-topology",
@@ -395,6 +415,11 @@
       "local_id": "layer:grid-model:transformers",
       "title": "Electricity Grid Transformers",
       "description": "Liander LV/MV transformers and modelled MV/HV source endpoints from the grid topology model.",
+      "origin": {
+        "period": "retrieved 18 August 2026",
+        "credit": "Liander open data on the electricity grid, adapted: links between transformers are inferred by our model.",
+        "licence": "CC BY 4.0"
+      },
       "model": "grid",
       "group": "grid",
       "model_id": "https://reformers01.ewi.tudelft.nl/id/model/liander-grid-topology",
@@ -558,6 +583,11 @@
       "local_id": "layer:grid-model:lv-mv-transformer-reach",
       "title": "LV/MV Transformer Reach by PC6 Share",
       "description": "Original PC6 polygons with direct absolute shares assigned to electrically connected LV/MV transformers.",
+      "origin": {
+        "period": "grid retrieved 18 August 2026",
+        "credit": "Calculated by our model from Liander open data on the electricity grid. Postcode areas: CBS 2024, © CBS, © Esri Nederland.",
+        "licence": "CC BY 4.0"
+      },
       "model": "grid",
       "group": "grid",
       "model_id": "https://reformers01.ewi.tudelft.nl/id/model/liander-grid-topology",
@@ -772,6 +802,11 @@
       "local_id": "layer:grid-model:mv-hv-transformer-reach",
       "title": "MV/HV Transformer Reach by PC6 Share",
       "description": "Original PC6 polygons with direct absolute shares aggregated by their electrically connected MV/HV transformer roots.",
+      "origin": {
+        "period": "grid retrieved 18 August 2026",
+        "credit": "Calculated by our model from Liander open data on the electricity grid. Postcode areas: CBS 2024, © CBS, © Esri Nederland.",
+        "licence": "CC BY 4.0"
+      },
       "model": "grid",
       "group": "grid",
       "model_id": "https://reformers01.ewi.tudelft.nl/id/model/liander-grid-topology",
@@ -986,6 +1021,11 @@
       "local_id": "layer:grid-model:capacity-limits",
       "title": "Voedingsgebied and Transport Capacity by PC6",
       "description": "EDSN capaciteitskaart per original PC6 polygon, passed through by the grid model: the RNB voedingsgebied (withdrawal and injection), existing and required transport capacity, queue and expected resolution year.",
+      "origin": {
+        "period": "retrieved 23 December 2026",
+        "credit": "Capacity map of the grid operators (capaciteitskaart, Netbeheer Nederland).",
+        "licence": null
+      },
       "model": "grid",
       "group": "grid",
       "model_id": "https://reformers01.ewi.tudelft.nl/id/model/liander-grid-topology",
@@ -1260,6 +1300,11 @@
       "local_id": "layer:wind-turbine-map:public-turbines",
       "title": "Public Wind Turbines",
       "description": "Exact-position public wind turbines in Alkmaar with published nameplate data and provisional 2025 generation summaries.",
+      "origin": {
+        "period": "turbines 11 January 2026, generation 2025",
+        "credit": "RIVM, wind turbines; generation is calculated by our model from KNMI wind data.",
+        "licence": "No restrictions according to RIVM; KNMI data CC BY 4.0"
+      },
       "model": "wind",
       "group": "production",
       "model_id": "https://reformers01.ewi.tudelft.nl/id/model/wind-turbine-map",
@@ -1434,6 +1479,11 @@
       "local_id": "layer:heat-net-map:reported_neighbourhood_heat_consumers",
       "title": "Reported Neighbourhood Heat Consumers",
       "description": "Neighbourhood polygons with registered rounded district-heating shares and model-estimated connected dwellings and heat demand.",
+      "origin": {
+        "period": "2024, provisional",
+        "credit": "CBS share of homes on district heating, through the heat atlas (WarmteAtlas) of RVO; number of homes and heat demand are calculated by our model.",
+        "licence": "CC0 1.0"
+      },
       "model": "heat",
       "group": "heat_network",
       "model_id": "https://reformers01.ewi.tudelft.nl/id/model/heat-net-map",
@@ -1525,6 +1575,11 @@
       "local_id": "layer:heat-net-map:inferred_pc6_heat_consumers",
       "title": "Inferred PC6 Heat Consumers",
       "description": "PC6 polygons with model allocations, candidate signals, exclusions, and explicit Liander corroboration or conflict labels.",
+      "origin": {
+        "period": "2023, aligned to neighbourhood figures of 2024",
+        "credit": "Estimate of our model from CBS postcode figures (© CBS, © Esri Nederland), Liander open data on small connections, and the heat atlas of RVO.",
+        "licence": "CC BY 4.0"
+      },
       "model": "heat",
       "group": "heat_network",
       "model_id": "https://reformers01.ewi.tudelft.nl/id/model/heat-net-map",
@@ -1622,6 +1677,11 @@
       "local_id": "layer:heat-net-map:registered_heat_network_developments",
       "title": "Registered Heat Network Developments",
       "description": "Registered development-plan polygons; registration does not establish an operating connection.",
+      "origin": {
+        "period": "status date per area",
+        "credit": "Heat atlas (WarmteAtlas) of RVO, \"Warmtenetten in ontwikkeling\".",
+        "licence": "Public domain"
+      },
       "model": "heat",
       "group": "heat_network",
       "model_id": "https://reformers01.ewi.tudelft.nl/id/model/heat-net-map",
@@ -1710,6 +1770,11 @@
       "local_id": "layer:heat-net-map:documented_actual_heat_sources",
       "title": "Documented Actual Heat Sources",
       "description": "Documented operating heat-production sites, kept separate from potential source candidates.",
+      "origin": {
+        "period": "about 2024",
+        "credit": "Facts from the website of HVC, collected by hand.",
+        "licence": null
+      },
       "model": "heat",
       "group": "heat_network",
       "model_id": "https://reformers01.ewi.tudelft.nl/id/model/heat-net-map",
@@ -1785,6 +1850,11 @@
       "local_id": "layer:heat-net-map:documented_large_heat_consumers",
       "title": "Documented Large Heat Consumers",
       "description": "Documented examples of large connected consumers without unsupported private consumption values.",
+      "origin": {
+        "period": "not dated",
+        "credit": "Examples from the website of HVC, collected by hand.",
+        "licence": null
+      },
       "model": "heat",
       "group": "heat_network",
       "model_id": "https://reformers01.ewi.tudelft.nl/id/model/heat-net-map",
@@ -1862,6 +1932,11 @@
       "local_id": "layer:heat-net-map:potential_heat_sources",
       "title": "Potential Heat Sources",
       "description": "Registered potential heat-source candidates; candidate status is not evidence of an operating connection.",
+      "origin": {
+        "period": "compiled for the StartAnalyse 2025, checked by municipalities in 2024",
+        "credit": "Heat atlas (WarmteAtlas) of RVO and PBL. Small companies were listed by business code and number of employees, so a place in this list is not a proven heat source.",
+        "licence": null
+      },
       "model": "heat",
       "group": "heat_network",
       "model_id": "https://reformers01.ewi.tudelft.nl/id/model/heat-net-map",
@@ -1950,6 +2025,11 @@
       "local_id": "layer:consumption-map:electricity-areas",
       "title": "Annual Electricity Consumption Areas",
       "description": "Modelled annual building electricity consumption at native CBS buurt support, plus one explicit wijk-supported business residual.",
+      "origin": {
+        "period": "2023",
+        "credit": "CBS figures on homes and companies; calculated by our model.",
+        "licence": "CC BY 4.0"
+      },
       "model": "consumption",
       "group": "consumption",
       "model_id": "consumption-map",
@@ -2077,6 +2157,11 @@
       "local_id": "layer:ev-map:public-chargers",
       "title": "Public EV Charging Locations",
       "description": "Public charging locations in the municipality of Alkmaar, from the NDW/DOT-NL register on 23 December 2026, with modelled charging demand per location.",
+      "origin": {
+        "period": "23 December 2026; charging demand simulated for 2030",
+        "credit": "Locations: NDW/DOT-NL, CC0 1.0. Charging demand: calculated by our model from ElaadNL profiles.",
+        "licence": null
+      },
       "model": "ev",
       "group": "mobility",
       "model_id": "ev-map",
