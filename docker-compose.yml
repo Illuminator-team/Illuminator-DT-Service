@@ -513,17 +513,18 @@ services:
       - "traefik.http.middlewares.congestion-read-ratelimit.ratelimit.period=1m"
       - "traefik.http.middlewares.congestion-read-ratelimit.ratelimit.burst=120"
       - "traefik.http.routers.congestion-api.middlewares=congestion-read-ratelimit,congestion-api-strip"
-      # The dashboard's electrification scenario: POST on this one path only. At most 60 requests a minute per
-      # client address on average (bursts up to 30), and a request body of at most 1 MiB; the largest valid
-      # request (1,500 postcodes in 200 groups) is about 50 KB.
+      # The dashboard's electrification scenario: POST on this one path only. At most 120 requests a minute per
+      # client address on average (bursts up to 60): a town hall or a workshop shares one address, and comparing
+      # two policies takes two requests. A request body of at most 1 MiB; the largest valid request (1,500
+      # postcodes in 200 groups) is about 50 KB.
       - "traefik.http.routers.congestion-scenario.rule=Host(`reformers01.ewi.tudelft.nl`) && Path(`/models/congestion/scenarios/electrification`) && Method(`POST`)"
       - "traefik.http.routers.congestion-scenario.entrypoints=web,websecure"
       - "traefik.http.routers.congestion-scenario.tls=true"
       - "traefik.http.routers.congestion-scenario.priority=300"
       - "traefik.http.routers.congestion-scenario.service=congestion-api"
-      - "traefik.http.middlewares.congestion-api-ratelimit.ratelimit.average=60"
+      - "traefik.http.middlewares.congestion-api-ratelimit.ratelimit.average=120"
       - "traefik.http.middlewares.congestion-api-ratelimit.ratelimit.period=1m"
-      - "traefik.http.middlewares.congestion-api-ratelimit.ratelimit.burst=30"
+      - "traefik.http.middlewares.congestion-api-ratelimit.ratelimit.burst=60"
       - "traefik.http.middlewares.congestion-body-limit.buffering.maxRequestBodyBytes=1048576"
       - "traefik.http.routers.congestion-scenario.middlewares=congestion-api-ratelimit,congestion-body-limit,congestion-api-strip"
       - "traefik.http.services.congestion-api.loadbalancer.server.port=8080"
