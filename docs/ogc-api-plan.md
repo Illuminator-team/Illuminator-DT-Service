@@ -1,19 +1,23 @@
 # Plan: the newer OGC APIs
 
-Status: proposal of 30 December 2026. Nothing of this is built yet.
+Status: plan of 30 December 2026, with the owner's answers of 31 December. Nothing of this is built yet.
 
 **Goal:** other software can read our map layers and start an electrification scenario through open
-standards. The dashboard keeps using WFS, WMS and the present scenario address; none of those change.
+standards. First inside TU Delft; municipalities should follow in the near future, for the layers as well as
+for the scenarios. The dashboard keeps using WFS, WMS and the present scenario address; none of those change.
 
 | Step | Standard | Where | New container |
 |---|---|---|---|
 | 1 | OGC API Features | official extension in our GeoServer image | no |
 | 2 | OGC API Processes | `congestion-backend` | no |
 | 3 | OGC API Tiles | a small separate tile server on the same database | yes |
+| 4 | Open to municipalities | access, licences, limits, network | not known yet |
 
 Each step is a separate pull request that can be undone alone. Features goes first: it is an official
 module and gives the most for the least work. Processes goes before Tiles, because launching a scenario
-is what was asked for, and it needs nothing new on the server.
+is what was asked for, and it needs nothing new on the server. Step 4 opens nothing before the owner says yes
+to that step. Steps 1 to 3 are built so that it needs no redesign: addresses that stay the same, and a list of
+public layers that is set on purpose.
 
 ## 1. Features: the map layers as GeoJSON
 
@@ -22,9 +26,10 @@ is what was asked for, and it needs nothing new on the server.
 - **How:** add the zip to `images/geoserver/Dockerfile` at a fixed version with its SHA-256. Do not use
   the download option of the image at start: a restart would then depend on another website.
 - **Address:** `/geoserver/rdp/ogc/features/v1`, only for our own workspace `rdp`.
-- **Layers:** the same as WFS gives today. First check that list: every layer must be meant for the
-  public and have a readable title, a source and a year. `solar_panel_layer` is public but not used by
-  the dashboard: keep it or hide it.
+- **Layers:** only those on a list that we set on purpose, kept in this repository. Start from what WFS gives
+  today. Every layer on the list must be meant for the public and have a readable title, a source, a year and
+  the licence of its source. A test fails if the service shows a layer that is not on the list.
+  `solar_panel_layer` is public but not used by the dashboard: keep it or hide it.
 - **Settings:** a maximum number of features per answer, read only, and the draft parts of the standard
   stay off.
 - **Memory:** little is expected, since it runs in the present GeoServer (1.6 GB in use). Measure it on
@@ -54,13 +59,13 @@ is what was asked for, and it needs nothing new on the server.
 | `GET /jobs/{id}`, `/jobs/{id}/results` | always 404 "no such job": nothing is stored |
 
 - **Inputs:** `postcodes`, `electrified_fraction`, `cop`, `winter`, `region`, `view` and `groups`, with the
-  same names and limits as now, such as 1,500 postcodes. Values are given in the request. The standard
+  same names and limits as now, such as 1,500 postcodes. `view` stops at `metrics`, see below. Values are given in the request. The standard
   wants an input that is an object to be wrapped, so each group is written as `{"value": {...}}`; the
   description of the process shows this with an example.
 - **No inputs by link, on purpose.** The standard also asks that an input can be a link that the server
   fetches (requirement 18, part B). We refuse those with a clear error: our server must never open an
   address that a caller names. So this requirement is not met.
-- **Output:** one, `result`: the present JSON answer. For one output the standard returns it directly by
+- **Output:** one, `result`: the present JSON answer plus the warnings. For one output the standard returns it directly by
   default, or inside a document if the client asks for that.
 - **Only direct answers.** The largest run, 1,500 postcodes in full detail, took 0.3 seconds in a test.
   The standard allows a process that only runs synchronously, so no queue, no storage and no job list
@@ -72,15 +77,26 @@ is what was asked for, and it needs nothing new on the server.
 - **Test this with real clients before going live.** If a client does not recognise the service without
   Core, decide again with that result. A possible way out is to accept only links that hold the value
   itself (`data:` links): then nothing is fetched. Whether that is enough for the requirement is not clear.
-- **Same rules as the dashboard:** at most two runs at once, and never more detail than
-  `SCENARIO_MAX_VIEW`. The default is `added_load`. Whether more detail is allowed here is question 3.
-- **Warnings go along.** Whoever uses this does not see our page. The description of the process and the
-  answer say that station loads are modelled, not measured; that they do not agree well enough with the
-  grid operator's figures for decisions; and that no hours above the capacity does not mean that there
-  is room. The Oudorp stations keep giving no load.
+- **The end results, as the owner decided:** the default is `metrics`, which gives per station the load after the
+  change, the hours above the capacity and the overload. The series per quarter of an hour (`full`) are refused
+  here with a clear error, unless the owner asks for them. `SCENARIO_MAX_VIEW` still applies: if it is set lower,
+  this service gives less too. At most two runs at once, as now.
+- **Delft has no modelled station loads.** There the answer gives the added load and says why there is no more.
+- **Warnings are fields of the answer itself.** Whoever uses this does not see our page. With every station load
+  the answer says that:
+  - it is modelled, not measured
+  - it does not agree well enough with the grid operator's figures for decisions
+  - no hours above the capacity does not mean that there is room
+
+  The hours and these warnings stand in the same object per station, so a bare 0 cannot be read without them.
+  With the added load the answer says that electric backup heating is not included, and that the grid operator's
+  figures decide.
+- **Oudorp:** these stations keep giving no load, with the reason in the answer.
 
 **Done when**
-- the answer equals that of the present address for both cities, all views and both winters
+- without the warnings, the answer equals that of the present address for both cities, both winters and every
+  view up to `metrics`; `full` is refused
+- a test fails if a station with hours comes without its warnings, or Oudorp without its reason
 - refused requests give the error form of the standard, with the same reasons as now
 - at least two existing clients have been tried, with the result written down
 - groups work in the wrapped form, and an input by link is refused without any request going out
@@ -108,6 +124,7 @@ release since February 2024.
 - **Access to the database:** its own user that can only read, and only a separate schema with views of the
   public layers. By default such a server shows every table it can see, so the database must set the limit,
   not only the settings of the server.
+- **Layers:** the same list as for Features, so that both show the same layers.
 - **Only tiles:** its own Features part stays closed, so that there is one address for features.
 - **Address:** a new route, for example `/tiles`, with a limit on requests and a cache time per layer.
 - **Memory:** a limit of 512 MB to start with; measure it on the copy.
@@ -116,8 +133,27 @@ release since February 2024.
 
 **Done when**
 - the features in the tiles equal those of the layer, for a sample of places and zoom levels
-- a table outside the list cannot be reached
+- a table outside the list cannot be reached, and the list equals that of Features
 - the OGC test suite for Tiles 1.0 passes, or each failure is explained
+
+## 4. Open to municipalities
+
+Municipalities get the layers (Features and Tiles) and the scenario service. To settle first, in this order:
+
+1. **Per layer:** the source, the licence, and whether we may pass the data on. What we may not pass on is left
+   out. Do this during step 1, because the answer sets the list of layers.
+2. **Access:** open to everyone, or a key per municipality. A key shows who uses what and can be withdrawn. Our
+   own page must keep working without one.
+3. **Limits on use:** requests per minute and features per answer, tested with several users at once on this
+   server, which has little memory left.
+4. **Security:** a review of every address that opens, and only those; the admin pages stay closed.
+5. **Network:** the site is only reachable inside TU Delft at present. Opening it is up to TU Delft's IT
+   department.
+6. **What users can rely on:** a contact address, notice before a change, and a page that explains the figures
+   and their limits.
+
+**Done when** the owner has said yes to this step, and a test from outside reaches the intended addresses and
+nothing else.
 
 ## For every step
 
@@ -131,13 +167,12 @@ release since February 2024.
 The results of a scenario as a map layer. This needs a choice first: results are not stored now, and a
 layer has to be stored somewhere.
 
-## Questions for the owner
+## Decisions of the owner (31 December 2026)
 
-1. Is the order Features, Processes, Tiles right?
-2. The site is only reachable inside TU Delft at present. Who should use these addresses, and do they
-   have to work from outside?
-3. May the process give modelled station loads (`metrics` and `full`), or only the added load? Proposal:
-   only the added load at first, because other software may drop our warnings.
+1. **Users:** inside TU Delft for now. Municipalities in the near future, including the layers through these
+   services.
+2. **Detail of the scenario service:** the end results, not only the added load. This plan reads that as
+   `metrics`: no series per quarter of an hour.
 
 ## Sources
 
