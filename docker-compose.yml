@@ -89,7 +89,8 @@ services:
           required: false
       labels:
         - "traefik.enable=true"
-        # path to /policy-api is needed to out frontend to make calls to the backend
+        # /policy-api: transformer profiles. The dashboard page does not use it, so it is open to the
+        # TU Delft networks only (the same ranges as the GeoServer admin pages).
         - "traefik.http.routers.policy-router.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/policy-api`)"
         - "traefik.http.routers.policy-router.entrypoints=web,websecure"
         - "traefik.http.routers.policy-router.tls=true"
@@ -100,7 +101,8 @@ services:
         - "traefik.http.middlewares.policy-ratelimit.ratelimit.average=60"
         - "traefik.http.middlewares.policy-ratelimit.ratelimit.period=1m"
         - "traefik.http.middlewares.policy-ratelimit.ratelimit.burst=30"
-        - "traefik.http.routers.policy-router.middlewares=policy-ratelimit,policy-strip"
+        - "traefik.http.middlewares.policy-tu-only.ipallowlist.sourcerange=130.161.0.0/16,131.180.0.0/16,145.94.0.0/16"
+        - "traefik.http.routers.policy-router.middlewares=policy-tu-only,policy-ratelimit,policy-strip"
         - "traefik.http.services.policy-service.loadbalancer.server.port=8000"
       restart: always
 
@@ -156,11 +158,18 @@ services:
       retries: 20
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.pv-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/pv`)"
+      # Public: reading only (GET and HEAD). Model runs are started by the layer publisher on the internal
+      # network, not through this route. At most 240 requests a minute per client address on average,
+      # bursts up to 120: one page load asks each model's metadata once or twice, so this leaves room
+      # for many people behind one address.
+      - "traefik.http.routers.pv-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/pv`) && (Method(`GET`) || Method(`HEAD`))"
       - "traefik.http.routers.pv-api.entrypoints=web,websecure"
       - "traefik.http.routers.pv-api.tls=true"
       - "traefik.http.middlewares.pv-api-strip.stripprefix.prefixes=/models/pv"
-      - "traefik.http.routers.pv-api.middlewares=pv-api-strip"
+      - "traefik.http.middlewares.pv-api-ratelimit.ratelimit.average=240"
+      - "traefik.http.middlewares.pv-api-ratelimit.ratelimit.period=1m"
+      - "traefik.http.middlewares.pv-api-ratelimit.ratelimit.burst=120"
+      - "traefik.http.routers.pv-api.middlewares=pv-api-ratelimit,pv-api-strip"
       - "traefik.http.services.pv-api.loadbalancer.server.port=8000"
     restart: unless-stopped
 
@@ -306,11 +315,15 @@ services:
       retries: 20
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.grid-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/grid`)"
+      # Public: reading only, with the same request limit as pv-api.
+      - "traefik.http.routers.grid-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/grid`) && (Method(`GET`) || Method(`HEAD`))"
       - "traefik.http.routers.grid-api.entrypoints=web,websecure"
       - "traefik.http.routers.grid-api.tls=true"
       - "traefik.http.middlewares.grid-api-strip.stripprefix.prefixes=/models/grid"
-      - "traefik.http.routers.grid-api.middlewares=grid-api-strip"
+      - "traefik.http.middlewares.grid-api-ratelimit.ratelimit.average=240"
+      - "traefik.http.middlewares.grid-api-ratelimit.ratelimit.period=1m"
+      - "traefik.http.middlewares.grid-api-ratelimit.ratelimit.burst=120"
+      - "traefik.http.routers.grid-api.middlewares=grid-api-ratelimit,grid-api-strip"
       - "traefik.http.services.grid-api.loadbalancer.server.port=8080"
     restart: unless-stopped
 
@@ -368,11 +381,15 @@ services:
       retries: 20
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.wind-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/wind`)"
+      # Public: reading only, with the same request limit as pv-api.
+      - "traefik.http.routers.wind-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/wind`) && (Method(`GET`) || Method(`HEAD`))"
       - "traefik.http.routers.wind-api.entrypoints=web,websecure"
       - "traefik.http.routers.wind-api.tls=true"
       - "traefik.http.middlewares.wind-api-strip.stripprefix.prefixes=/models/wind"
-      - "traefik.http.routers.wind-api.middlewares=wind-api-strip"
+      - "traefik.http.middlewares.wind-api-ratelimit.ratelimit.average=240"
+      - "traefik.http.middlewares.wind-api-ratelimit.ratelimit.period=1m"
+      - "traefik.http.middlewares.wind-api-ratelimit.ratelimit.burst=120"
+      - "traefik.http.routers.wind-api.middlewares=wind-api-ratelimit,wind-api-strip"
       - "traefik.http.services.wind-api.loadbalancer.server.port=8080"
     restart: unless-stopped
 
@@ -428,11 +445,15 @@ services:
       retries: 30
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.heat-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/heat`)"
+      # Public: reading only, with the same request limit as pv-api.
+      - "traefik.http.routers.heat-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/heat`) && (Method(`GET`) || Method(`HEAD`))"
       - "traefik.http.routers.heat-api.entrypoints=web,websecure"
       - "traefik.http.routers.heat-api.tls=true"
       - "traefik.http.middlewares.heat-api-strip.stripprefix.prefixes=/models/heat"
-      - "traefik.http.routers.heat-api.middlewares=heat-api-strip"
+      - "traefik.http.middlewares.heat-api-ratelimit.ratelimit.average=240"
+      - "traefik.http.middlewares.heat-api-ratelimit.ratelimit.period=1m"
+      - "traefik.http.middlewares.heat-api-ratelimit.ratelimit.burst=120"
+      - "traefik.http.routers.heat-api.middlewares=heat-api-ratelimit,heat-api-strip"
       - "traefik.http.services.heat-api.loadbalancer.server.port=8080"
     restart: unless-stopped
 
@@ -482,15 +503,30 @@ services:
       retries: 20
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.congestion-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/congestion`)"
+      # Public: reading only, with the same request limit as pv-api.
+      - "traefik.http.routers.congestion-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/congestion`) && (Method(`GET`) || Method(`HEAD`))"
       - "traefik.http.routers.congestion-api.entrypoints=web,websecure"
       - "traefik.http.routers.congestion-api.tls=true"
+      - "traefik.http.routers.congestion-api.service=congestion-api"
       - "traefik.http.middlewares.congestion-api-strip.stripprefix.prefixes=/models/congestion"
-      # At most 60 requests a minute per client address on average (bursts up to 30), as for the policy API.
-      - "traefik.http.middlewares.congestion-api-ratelimit.ratelimit.average=60"
+      - "traefik.http.middlewares.congestion-read-ratelimit.ratelimit.average=240"
+      - "traefik.http.middlewares.congestion-read-ratelimit.ratelimit.period=1m"
+      - "traefik.http.middlewares.congestion-read-ratelimit.ratelimit.burst=120"
+      - "traefik.http.routers.congestion-api.middlewares=congestion-read-ratelimit,congestion-api-strip"
+      # The dashboard's electrification scenario: POST on this one path only. At most 120 requests a minute per
+      # client address on average (bursts up to 60): a town hall or a workshop shares one address, and comparing
+      # two policies takes two requests. A request body of at most 1 MiB; the largest valid request (1,500
+      # postcodes in 200 groups) is about 50 KB.
+      - "traefik.http.routers.congestion-scenario.rule=Host(`reformers01.ewi.tudelft.nl`) && Path(`/models/congestion/scenarios/electrification`) && Method(`POST`)"
+      - "traefik.http.routers.congestion-scenario.entrypoints=web,websecure"
+      - "traefik.http.routers.congestion-scenario.tls=true"
+      - "traefik.http.routers.congestion-scenario.priority=300"
+      - "traefik.http.routers.congestion-scenario.service=congestion-api"
+      - "traefik.http.middlewares.congestion-api-ratelimit.ratelimit.average=120"
       - "traefik.http.middlewares.congestion-api-ratelimit.ratelimit.period=1m"
-      - "traefik.http.middlewares.congestion-api-ratelimit.ratelimit.burst=30"
-      - "traefik.http.routers.congestion-api.middlewares=congestion-api-ratelimit,congestion-api-strip"
+      - "traefik.http.middlewares.congestion-api-ratelimit.ratelimit.burst=60"
+      - "traefik.http.middlewares.congestion-body-limit.buffering.maxRequestBodyBytes=1048576"
+      - "traefik.http.routers.congestion-scenario.middlewares=congestion-api-ratelimit,congestion-body-limit,congestion-api-strip"
       - "traefik.http.services.congestion-api.loadbalancer.server.port=8080"
     restart: unless-stopped
 
@@ -518,11 +554,15 @@ services:
       retries: 20
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.ev-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/ev`)"
+      # Public: reading only, with the same request limit as pv-api.
+      - "traefik.http.routers.ev-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/ev`) && (Method(`GET`) || Method(`HEAD`))"
       - "traefik.http.routers.ev-api.entrypoints=web,websecure"
       - "traefik.http.routers.ev-api.tls=true"
       - "traefik.http.middlewares.ev-api-strip.stripprefix.prefixes=/models/ev"
-      - "traefik.http.routers.ev-api.middlewares=ev-api-strip"
+      - "traefik.http.middlewares.ev-api-ratelimit.ratelimit.average=240"
+      - "traefik.http.middlewares.ev-api-ratelimit.ratelimit.period=1m"
+      - "traefik.http.middlewares.ev-api-ratelimit.ratelimit.burst=120"
+      - "traefik.http.routers.ev-api.middlewares=ev-api-ratelimit,ev-api-strip"
       - "traefik.http.services.ev-api.loadbalancer.server.port=8000"
     restart: unless-stopped
 
@@ -596,11 +636,15 @@ services:
       retries: 20
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.consumption-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/consumption`)"
+      # Public: reading only, with the same request limit as pv-api.
+      - "traefik.http.routers.consumption-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/consumption`) && (Method(`GET`) || Method(`HEAD`))"
       - "traefik.http.routers.consumption-api.entrypoints=web,websecure"
       - "traefik.http.routers.consumption-api.tls=true"
       - "traefik.http.middlewares.consumption-api-strip.stripprefix.prefixes=/models/consumption"
-      - "traefik.http.routers.consumption-api.middlewares=consumption-api-strip"
+      - "traefik.http.middlewares.consumption-api-ratelimit.ratelimit.average=240"
+      - "traefik.http.middlewares.consumption-api-ratelimit.ratelimit.period=1m"
+      - "traefik.http.middlewares.consumption-api-ratelimit.ratelimit.burst=120"
+      - "traefik.http.routers.consumption-api.middlewares=consumption-api-ratelimit,consumption-api-strip"
       - "traefik.http.services.consumption-api.loadbalancer.server.port=8080"
     restart: unless-stopped
 

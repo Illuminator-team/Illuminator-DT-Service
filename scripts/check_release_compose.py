@@ -54,8 +54,15 @@ LOOPBACK_PORTS = {
 }
 
 IMAGE_DIGEST = re.compile(r"^.+@sha256:[0-9a-f]{64}$")
+# Public model routes are read-only. The only other method allowed is POST on these exact routes;
+# a route behind an IP allowlist is not public and may accept any method.
+WRITE_ROUTES = {
+    ("congestion-backend", "congestion-scenario"): "/models/congestion/scenarios/electrification",
+}
+# Services whose every route must carry an IP allowlist.
+ALLOWLISTED_SERVICES = {"policy-tool-backend"}
+METHOD = re.compile(r"Method\(`([A-Z]+)`\)")
 GEOSERVER_SERVICE = "geo"
-ROUTE_METHOD = re.compile(r"Method\(`([A-Z]+)`\)")
 FIXTURE_MARKERS = ("--fixture", "--allow-fixture", "tests/fixtures")
 
 
@@ -69,14 +76,14 @@ def _published_port(port: dict[str, Any]) -> int | None:
         return None
 
 
-def _traefik_labels(service: dict[str, Any]) -> dict[str, str]:
+def _labels(service: dict[str, Any]) -> dict[str, str]:
     labels = service.get("labels") or {}
     if isinstance(labels, list):
         labels = dict(item.split("=", 1) for item in labels if "=" in item)
     return {str(key): str(value) for key, value in labels.items()}
 
 
-def _middleware_names(labels: dict[str, str], kind: str) -> set[str]:
+def _middlewares_of_kind(labels: dict[str, str], kind: str) -> set[str]:
     prefix = "traefik.http.middlewares."
     return {
         key[len(prefix):].split(".", 1)[0]
@@ -85,14 +92,56 @@ def _middleware_names(labels: dict[str, str], kind: str) -> set[str]:
     }
 
 
+def _route_errors(services: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    for service_name in sorted(services):
+        labels = _labels(services[service_name])
+        if labels.get("traefik.enable", "").lower() != "true":
+            continue
+        routers = sorted(
+            key.split(".")[3]
+            for key in labels
+            if key.startswith("traefik.http.routers.") and key.endswith(".rule")
+        )
+        ratelimits = _middlewares_of_kind(labels, "ratelimit")
+        bodylimits = _middlewares_of_kind(labels, "buffering")
+        allowlists = _middlewares_of_kind(labels, "ipallowlist")
+        for router in routers:
+            rule = labels[f"traefik.http.routers.{router}.rule"]
+            middlewares = set(
+                labels.get(f"traefik.http.routers.{router}.middlewares", "").split(",")
+            )
+            if service_name in ALLOWLISTED_SERVICES and not middlewares & allowlists:
+                errors.append(f"{service_name} route {router} must use an IP allowlist")
+            if service_name not in PINNED_MODEL_SERVICES:
+                continue
+            if not middlewares & ratelimits:
+                errors.append(f"{service_name} route {router} must use a request limit")
+            if middlewares & allowlists:
+                # Open to the allowlisted networks only, so not a public route.
+                continue
+            methods = set(METHOD.findall(rule))
+            write_path = WRITE_ROUTES.get((service_name, router))
+            if write_path is not None:
+                if methods != {"POST"} or f"Path(`{write_path}`)" not in rule:
+                    errors.append(
+                        f"{service_name} route {router} must accept POST on {write_path} only"
+                    )
+                if not middlewares & bodylimits:
+                    errors.append(f"{service_name} route {router} must limit the request body")
+            elif methods != {"GET", "HEAD"}:
+                errors.append(f"{service_name} route {router} must accept GET and HEAD only")
+    return errors
+
+
 def _geoserver_route_errors(services: dict[str, Any]) -> list[str]:
     """Public GeoServer routes need a request limit; public OGC API routes only read."""
-    labels = _traefik_labels(services.get(GEOSERVER_SERVICE, {}))
+    labels = _labels(services.get(GEOSERVER_SERVICE, {}))
     if labels.get("traefik.enable", "").lower() != "true":
         return []
     errors: list[str] = []
-    ratelimits = _middleware_names(labels, "ratelimit")
-    allowlists = _middleware_names(labels, "ipallowlist")
+    ratelimits = _middlewares_of_kind(labels, "ratelimit")
+    allowlists = _middlewares_of_kind(labels, "ipallowlist")
     routers = sorted(
         key.split(".")[3]
         for key in labels
@@ -105,7 +154,7 @@ def _geoserver_route_errors(services: dict[str, Any]) -> list[str]:
             continue  # open to the allowlisted networks only
         if not middlewares & ratelimits:
             errors.append(f"public GeoServer route {router} must use a request limit")
-        if "/ogc" in rule and set(ROUTE_METHOD.findall(rule)) != {"GET", "HEAD"}:
+        if "/ogc" in rule and set(METHOD.findall(rule)) != {"GET", "HEAD"}:
             errors.append(f"public GeoServer route {router} to the OGC APIs must accept GET and HEAD only")
     return errors
 
@@ -149,6 +198,7 @@ def validate_release_compose(config: dict[str, Any]) -> list[str]:
                     f"{service_name} diagnostic port {published} must bind to loopback"
                 )
 
+    errors.extend(_route_errors(services))
     errors.extend(_geoserver_route_errors(services))
     return errors
 
@@ -168,8 +218,8 @@ def main() -> int:
 
     print(
         "Production Compose contract passed: real-source Grid, immutable model "
-        "images, no fixtures, loopback-only diagnostic ports, and rate-limited "
-        "public GeoServer routes."
+        "images, no fixtures, loopback-only diagnostic ports, read-only rate-limited "
+        "model routes, and rate-limited public GeoServer routes."
     )
     return 0
 
