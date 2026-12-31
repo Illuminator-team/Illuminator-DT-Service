@@ -17,6 +17,7 @@ from ev import EvArtifact, fetch_ev_artifact, get_ev_readiness_signature
 from ev_postgis import sync_ev_layer
 from grid import GridArtifact, fetch_grid_artifact, get_grid_readiness_signature
 from grid_postgis import clear_grid_layer, sync_grid_layer
+from layer_text import SERVICE_ABSTRACT, SERVICE_TITLE, layer_abstract
 from model_postgis import sync_model_layer
 from pc6 import (
     ENERGY_FIELDS,
@@ -414,32 +415,68 @@ def grant_reader_tables() -> None:
         LOGGER.info("Layer tables not created yet (no grant needed): %s", ",".join(missing))
 
 
-def ensure_wfs_read_only() -> None:
-    """WFS transactions are never used; keep the service at BASIC (read-only)."""
-    current = geoserver_request("GET", "services/wfs/settings.json")
-    current.raise_for_status()
-    settings = current.json()
-    if settings.get("wfs", {}).get("serviceLevel") == "BASIC":
-        return
-    # Send the complete settings back with only serviceLevel changed: a partial body
+def ensure_wfs_settings() -> None:
+    """Read-only (transactions are never used), with a title and a text. OGC API Features uses them too."""
+    wanted = {
+        "serviceLevel": "BASIC",
+        "title": SERVICE_TITLE,
+        "abstrct": SERVICE_ABSTRACT,
+        # Per answer. The dashboard loads whole layers and the largest has 28,057 features; a lower limit
+        # than the largest layer would cut the map without a message.
+        "maxFeatures": 50000,
+        # Offer the Dutch coordinates (RD) next to longitude and latitude. Without a list, OGC API Features
+        # offers almost 8,000 systems, some with latitude and longitude in the wrong order. WFS and WMS still
+        # accept every system. A number and not a list, because that is how GeoServer gives it back.
+        "srs": {"string": 28992},
+    }
+    if update_settings("services/wfs/settings", ("wfs",), wanted):
+        LOGGER.info("Updated the GeoServer WFS settings (read-only, title and text)")
+
+
+def ensure_forwarded_links() -> None:
+    """Links in answers use the address that the visitor used, with https; the proxy sets these headers."""
+    wanted = {
+        "proxyBaseUrl": "${X-Forwarded-Proto}://${X-Forwarded-Host}/geoserver",
+        "useHeadersProxyURL": True,
+    }
+    if update_settings("settings", ("global", "settings"), wanted):
+        LOGGER.info("GeoServer now makes links with the forwarded address")
+
+
+def update_settings(path: str, block: tuple[str, ...], wanted: dict[str, Any]) -> bool:
+    """Set only these fields of a GeoServer settings document; False when they were right already."""
+
+    def read() -> tuple[dict[str, Any], dict[str, Any]]:
+        response = geoserver_request("GET", f"{path}.json")
+        response.raise_for_status()
+        document = response.json()
+        part = document
+        for key in block:
+            part = part[key]
+        return document, part
+
+    document, part = read()
+    if wanted.items() <= part.items():
+        return False
+    # Send the complete settings back with only these fields changed: a partial body
     # replaces nested blocks such as metadata instead of merging them.
-    settings["wfs"]["serviceLevel"] = "BASIC"
-    response = geoserver_request("PUT", "services/wfs/settings", json=settings)
-    response.raise_for_status()
-    check = geoserver_request("GET", "services/wfs/settings.json")
-    check.raise_for_status()
-    if check.json().get("wfs", {}).get("serviceLevel") != "BASIC":
-        raise RuntimeError("GeoServer did not accept WFS serviceLevel BASIC")
-    LOGGER.info("Set the GeoServer WFS service level to BASIC (read-only)")
+    part.update(wanted)
+    geoserver_request("PUT", path, json=document).raise_for_status()
+    if not wanted.items() <= read()[1].items():
+        raise RuntimeError(f"GeoServer did not accept the settings of {path}")
+    return True
 
 
 def ensure_feature_type(layer_name: str, title: str, srs: str) -> None:
     global_layer = geoserver_request("GET", f"layers/{WORKSPACE}:{layer_name}.json")
-    if global_layer.status_code == 200:
-        return
-    if global_layer.status_code != 404:
-        global_layer.raise_for_status()
+    if global_layer.status_code != 200:
+        if global_layer.status_code != 404:
+            global_layer.raise_for_status()
+        create_feature_type(layer_name, title, srs)
+    ensure_layer_text(layer_name)
 
+
+def create_feature_type(layer_name: str, title: str, srs: str) -> None:
     feature_type_path = f"workspaces/{WORKSPACE}/datastores/{DATASTORE}/featuretypes"
     payload = (
         "<featureType>"
@@ -458,6 +495,35 @@ def ensure_feature_type(layer_name: str, title: str, srs: str) -> None:
     )
     response.raise_for_status()
     LOGGER.info("Published GeoServer layer %s:%s", WORKSPACE, layer_name)
+
+
+def ensure_layer_text(layer_name: str) -> None:
+    """The text with source, period and licence; a layer that is not in the manifest is no part of OGC API Features."""
+    path = f"workspaces/{WORKSPACE}/datastores/{DATASTORE}/featuretypes/{layer_name}"
+    response = geoserver_request("GET", f"{path}.json")
+    response.raise_for_status()
+    current = response.json()["featureType"]
+    config = next((layer for layer in MANIFEST["layers"] if layer.get("geoserver_layer") == layer_name), None)
+    if config:
+        text = layer_abstract(config)
+        if current.get("abstract") == text:
+            return
+        change = f"<abstract>{escape(text)}</abstract>"
+    else:
+        if "Features" in current.get("disabledServices", {}).get("string", []):
+            return
+        change = (
+            "<serviceConfiguration>true</serviceConfiguration>"
+            "<disabledServices><string>Features</string></disabledServices>"
+        )
+    response = geoserver_request(
+        "PUT",
+        path,
+        headers={"Content-Type": "text/xml; charset=utf-8"},
+        data=f"<featureType>{change}<enabled>true</enabled></featureType>".encode(),
+    )
+    response.raise_for_status()
+    LOGGER.info("Updated the text or the services of GeoServer layer %s:%s", WORKSPACE, layer_name)
 
 
 def create_pc6_table(cursor: Any, table: str, nullable: set[str]) -> None:
@@ -1017,7 +1083,8 @@ def run() -> None:
     grant_reader_tables()
     ensure_workspace()
     ensure_datastore()
-    ensure_wfs_read_only()
+    ensure_wfs_settings()
+    ensure_forwarded_links()
 
     if "pc6" in publish_models:
         publish_pc6()
