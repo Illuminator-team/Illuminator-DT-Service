@@ -9,7 +9,7 @@ for the scenarios. The dashboard keeps using WFS, WMS and the present scenario a
 | Step | Standard | Where | New container |
 |---|---|---|---|
 | 1 | OGC API Features | official extension in our GeoServer image | no |
-| 2 | OGC API Processes | `congestion-backend` | no |
+| 2 | OGC API Processes | `congestion-backend`, on its own route for TU Delft only | no |
 | 3 | OGC API Tiles | a small separate tile server on the same database | yes |
 | 4 | Open to municipalities | access, licences, limits, network | not known yet |
 
@@ -25,7 +25,8 @@ public layers that is set on purpose.
   extension, not a community module.
 - **How:** add the zip to `images/geoserver/Dockerfile` at a fixed version with its SHA-256. Do not use
   the download option of the image at start: a restart would then depend on another website.
-- **Address:** `/geoserver/rdp/ogc/features/v1`, only for our own workspace `rdp`.
+- **Address:** `/geoserver/rdp/ogc/features/v1`, only for our own workspace `rdp`. This already falls under the
+  GeoServer route for TU Delft only, so no route changes. A narrow public route comes only in step 4.
 - **Layers:** only those on a list that we set on purpose, kept in this repository. Start from what WFS gives
   today. Every layer on the list must be meant for the public and have a readable title, a source, a year and
   the licence of its source. A test fails if the service shows a layer that is not on the list.
@@ -48,8 +49,9 @@ public layers that is set on purpose.
 - **What:** OGC API Processes, Part 1: Core 1.0 (OGC 18-062r2) in `congestion-backend`, with one
   process: `electrification-scenario`. It calls the same function as the present address, so the
   answers cannot differ.
-- **Address:** `/models/congestion/ogc/`, behind the present route and its limit of 60 requests per
-  minute. No new route is needed.
+- **Address:** `/models/congestion/ogc/`, on its own route: only for the TU Delft network, with the same
+  list of addresses as the GeoServer admin, and with its own limit on requests. The present congestion route has
+  no such rule, so the new route must win from it; a test checks that.
 
 | Path | Answer |
 |---|---|
@@ -126,7 +128,8 @@ release since February 2024.
   not only the settings of the server.
 - **Layers:** the same list as for Features, so that both show the same layers.
 - **Only tiles:** its own Features part stays closed, so that there is one address for features.
-- **Address:** a new route, for example `/tiles`, with a limit on requests and a cache time per layer.
+- **Address:** a new route, for example `/tiles`, only for the TU Delft network, with a limit on requests and a
+  cache time per layer.
 - **Memory:** a limit of 512 MB to start with; measure it on the copy.
 - **Keeping it fresh:** views follow the tables by themselves. Check that the layer publisher, which
   replaces tables, does not break or remove the views.
@@ -160,7 +163,9 @@ nothing else.
 1. Build and test on a copy, not on the live server.
 2. Review of the change, and a look by the server's security session at every new address.
 3. Go live after the owner's yes. Compare all layers and pages before and after.
-4. Way back: the previous image and commit. For Tiles: stop the container.
+4. No fixed server name in the links inside the answers: use the configured or forwarded name, because
+   municipalities may get another host name later.
+5. Way back: the previous image and commit. For Tiles: stop the container.
 
 ## Later
 
