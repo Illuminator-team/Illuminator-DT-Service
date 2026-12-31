@@ -1,27 +1,92 @@
+x-pv-image: &pv-image
+  image: ghcr.io/jortgroen/pv-map-api@sha256:d35b73fc88dcdb959f8084ede6348e148039ab530282ac1e779a58f6129cf428
+
+x-grid-image: &grid-image
+  image: ghcr.io/jortgroen/liander-grid-model-api@sha256:7cab44fc8de4a764339490cb261af12dc2098c810dc6dc2a504786cc9dca98e0
+
+x-grid-crosswalk-image: &grid-crosswalk-image
+  image: ghcr.io/jortgroen/liander-grid-crosswalk@sha256:f17e0a27f665a8885aa1f527359c22889ce5d2e3ead14dc4eb5d0e582154774e
+
+x-congestion-image: &congestion-image
+  image: ghcr.io/jortgroen/congestion-backend@sha256:1d36c83e803c22490a9441d5f24fa244a3d307b849404ce9754efc5cad1bb474
+
+x-wind-image: &wind-image
+  image: ghcr.io/jortgroen/wind-turbine-map-api@sha256:66f97333bea9ab3cce5d6704abee4a408086cf75ed55f05e86382decadc51419
+
+x-heat-image: &heat-image
+  image: ghcr.io/jortgroen/heat-net-map-api@sha256:a69ee37e4858f4cf4b80b47aa832effcc1ab3b2c25d310e05a3eefa0ae64fe64
+
+x-ev-image: &ev-image
+  image: ghcr.io/jortgroen/ev-map-api@sha256:ddf87bcb190565662f79fdd65aa6b7e752fffaa496e5efc439742b07c91a48bb
+
+x-consumption-image: &consumption-image
+  image: ghcr.io/jortgroen/consumption-map-api@sha256:67da0c9b1a44bfc5d72ec32133dc0080a478990cf9ef3b542953cb69080b567e
+
+x-consumption-cache-image: &consumption-cache-image
+  image: ghcr.io/jortgroen/consumption-map-source-cache@sha256:b26a1cb702407cb7e9b2f4c66954e844ea587636e31ab569ddee97965169ba3f
+
+x-pv-cache-image: &pv-cache-image
+  image: ghcr.io/jortgroen/pv-map-source-cache@sha256:630e5f8a45bbc14699254251ee125415443bc7c185518eaaf5d64e1f86b5ce50
+
 services:
 
 #  --------------------------------------- PLAYGROUND ---------------------------------------
   policy-tool-frontend:
-      image: nginx:alpine
+      # nginx 1.31.11-alpine-slim.
+      # TEMPORARY: built from images/nginx, the official image plus current Alpine package updates;
+      # back to nginx@<digest> once an official image ships with them.
+      image: ${COMPOSE_PROJECT_NAME}-nginx
+      build: ./images/nginx
       volumes:
         # Mount HTML/JS/CSS code
         - ./policy-tool-frontend:/usr/share/nginx/html/dashboard:ro
-        # Mount the shared volume so Nginx can serve the generated CSVs
-        - policy-tool-data:/usr/share/nginx/html/dashboard/processed
       labels:
         - "traefik.enable=true"
         - "traefik.http.routers.dashboard.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/dashboard`)"
         - "traefik.http.routers.dashboard.entrypoints=web,websecure"
         - "traefik.http.routers.dashboard.tls=true"
+        - "traefik.http.routers.dashboard.service=dashboard"
         - "traefik.http.services.dashboard.loadbalancer.server.port=80"
+        # /Delft opens the same page with Delft chosen (see regions.js).
+        - "traefik.http.routers.dashboard-delft.rule=Host(`reformers01.ewi.tudelft.nl`) && PathRegexp(`(?i)^/delft(/|$$)`)"
+        - "traefik.http.routers.dashboard-delft.entrypoints=web,websecure"
+        - "traefik.http.routers.dashboard-delft.tls=true"
+        - "traefik.http.routers.dashboard-delft.service=dashboard"
+        - "traefik.http.routers.dashboard-delft.middlewares=delft-slash,delft-path"
+        - "traefik.http.middlewares.delft-slash.redirectregex.regex=^(https?://[^/]+)/(?i:delft)(\\?.*)?$$"
+        - "traefik.http.middlewares.delft-slash.redirectregex.replacement=$${1}/Delft/$${2}"
+        - "traefik.http.middlewares.delft-path.replacepathregex.regex=(?i)^/delft/(.*)"
+        - "traefik.http.middlewares.delft-path.replacepathregex.replacement=/dashboard/$${1}"
       restart: always
 
   policy-tool-backend:
+      # Shared with transformer-profile-init; named after the Compose project so two
+      # projects on one Docker host never overwrite each other's image.
+      image: ${COMPOSE_PROJECT_NAME}-policy-tool-backend
       build: ./policy-tool-backend
       volumes:
-        - policy-tool-data:/app/data/processed
+        - transformer-profile-cache:/app/data/transformer-profiles:ro
+        - ./layer-publisher/layer-manifest.json:/app/config/layer-manifest.json:ro
+        - ./policy-tool-frontend/data/alkmaar_energy_map.geojson:/app/config/alkmaar_energy_map.geojson:ro
       environment:
         - REDIS_PASSWORD=${REDIS_PASSWORD}
+        - LAYER_REGISTRY_PATH=/app/config/layer-manifest.json
+        - PC6_GEOMETRY_PATH=/app/config/alkmaar_energy_map.geojson
+        - GRID_API_URL=http://grid-api:8080
+        - CONGESTION_API_URL=http://congestion-backend:8080
+        - CONGESTION_REQUEST_TIMEOUT_SECONDS=120
+        - CONSUMPTION_API_URL=http://consumption-api:8080
+        - PV_API_URL=http://pv-api:8000
+        - PV_EXPECTED_RELEASE_COMMIT=0d40dbfa6d30b96b01f1d4e633c13b42c654c1d0
+        - PV_EXPECTED_CONTAINER_IMAGE=ghcr.io/jortgroen/pv-map-api@sha256:d35b73fc88dcdb959f8084ede6348e148039ab530282ac1e779a58f6129cf428
+        - PV_EXPECTED_MODEL_VERSION=0.3.0
+        - PV_REQUEST_TIMEOUT_SECONDS=120
+        - TRANSFORMER_PROFILE_CACHE_PATH=/app/data/transformer-profiles/baseline-2023.json.gz
+      depends_on:
+        transformer-profile-init:
+          condition: service_completed_successfully
+          # Optional: a missing Grid snapshot must not keep the other models down.
+          required: false
       labels:
         - "traefik.enable=true"
         # path to /policy-api is needed to out frontend to make calls to the backend
@@ -30,9 +95,546 @@ services:
         - "traefik.http.routers.policy-router.tls=true"
         # middleware needs to strip /policy-api so the Python code sees "/"
         - "traefik.http.middlewares.policy-strip.stripprefix.prefixes=/policy-api"
-        - "traefik.http.routers.policy-router.middlewares=policy-strip"
+        # At most 60 requests a minute per client address on average (bursts up to 30), so one client
+        # cannot keep the model computations busy; the dashboard sends one request per user action.
+        - "traefik.http.middlewares.policy-ratelimit.ratelimit.average=60"
+        - "traefik.http.middlewares.policy-ratelimit.ratelimit.period=1m"
+        - "traefik.http.middlewares.policy-ratelimit.ratelimit.burst=30"
+        - "traefik.http.routers.policy-router.middlewares=policy-ratelimit,policy-strip"
         - "traefik.http.services.policy-service.loadbalancer.server.port=8000"
       restart: always
+
+  ## -----------------------------------------------------------
+  ## Initialize and expose the standalone PV capacity model API.
+  ## -----------------------------------------------------------
+  pv-init:
+    <<: *pv-cache-image
+    user: "10001:10001"
+    network_mode: none
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    volumes:
+      - pv-raw-cache:/app/data/raw
+    restart: "no"
+
+  pv-api:
+    <<: *pv-image
+    init: true
+    user: "10001:10001"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    environment:
+      PV_RAW_CACHE_DIR: /app/data/raw
+      PV_MODEL_CONFIG_PATH: /app/config/pv_model.yaml
+      PV_OUTPUT_DIR: /app/data/processed/pv_capacity
+      PV_IMAGE_IDENTITY: ghcr.io/jortgroen/pv-map-api@sha256:d35b73fc88dcdb959f8084ede6348e148039ab530282ac1e779a58f6129cf428
+    volumes:
+      - pv-raw-cache:/app/data/raw:ro
+      - pv-generated-outputs:/app/data/processed/pv_capacity
+    depends_on:
+      pv-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; response = urlopen('http://127.0.0.1:8000/ready', timeout=3); assert response.status == 200"
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 20
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.pv-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/pv`)"
+      - "traefik.http.routers.pv-api.entrypoints=web,websecure"
+      - "traefik.http.routers.pv-api.tls=true"
+      - "traefik.http.middlewares.pv-api-strip.stripprefix.prefixes=/models/pv"
+      - "traefik.http.routers.pv-api.middlewares=pv-api-strip"
+      - "traefik.http.services.pv-api.loadbalancer.server.port=8000"
+    restart: unless-stopped
+
+  ## -------------------------------------------------------------
+  ## Initialize and expose the standalone Liander grid model API.
+  ## -------------------------------------------------------------
+  grid-crosswalk-init:
+    <<: *grid-crosswalk-image
+    user: "10001:10001"
+    network_mode: none
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    volumes:
+      - grid-crosswalk-data:/crosswalk
+    restart: "no"
+
+  # Grid and congestion move (and roll back) together: congestion accepts grid
+  # contract 2.9.0 only at the grid commits it names (congestion 8b4a335 accepts 9148f09 and a08f5ea).
+  #
+  # Since 2026-11-08 Liander's public service lacks the station attributes Grid needs
+  # (liander-grid-model#41), so a live --fetch-region would build a rootless grid.
+  # grid-init therefore builds from the retained 18 Aug snapshot, the source of the
+  # previous cache (sha256 e7c9d609...). The capaciteitskaart comes from the document
+  # stored by grid-capacity-refresh, so starting never depends on EDSN; without that
+  # document the grid is built without the capacity layer. An identical request
+  # reuses the ready cache.
+  grid-init:
+    <<: *grid-image
+    user: "10001:10001"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        set -- --source-gpkg /data/sources/liander-north-holland-towns.gpkg \
+          --source-retrieved-at 2026-08-18T09:53:06.188727+00:00 \
+          --pc6-geojson /crosswalk/alkmaar-cbs-postcode6-2024.geojson \
+          --buurt-pc6-crosswalk /crosswalk/alkmaar-buurt-pc6-2025.json
+        if [ -f /data/sources/capaciteitskaart.json ]; then
+          set -- "$$@" --capaciteitskaart-source-cache /data/sources/capaciteitskaart.json
+        else
+          echo "grid-init: no stored capaciteitskaart; run grid-capacity-refresh to add it" >&2
+        fi
+        exec python -m grid_api initialize "$$@"
+    environment:
+      GRID_API_DATA_DIR: /data
+      GRID_API_CONTAINER_DIGEST: sha256:7cab44fc8de4a764339490cb261af12dc2098c810dc6dc2a504786cc9dca98e0
+    volumes:
+      - grid-model-data:/data
+      - grid-crosswalk-data:/crosswalk:ro
+    depends_on:
+      grid-crosswalk-init:
+        condition: service_completed_successfully
+    restart: "no"
+
+  # Fetches the current EDSN capaciteitskaart (about 35 minutes for all PC6), stores it
+  # as /data/sources/capaciteitskaart.json and keeps every version; a new version rebuilds
+  # the cache. Run it on demand, with grid-api stopped, then start grid-api and restart
+  # layer-publisher:
+  #   docker compose stop grid-api
+  #   docker compose --profile maintenance run --rm grid-capacity-refresh
+  #   docker compose up -d grid-api && docker compose restart layer-publisher
+  # An EDSN outage fails only this run; the stored version keeps serving.
+  # Since December 2026 the map has a new address (liander-grid-model#48), which this image does not know yet:
+  # the refresh needs an image from 4f7a38d or later, and congestion-backend must accept that commit first.
+  grid-capacity-refresh:
+    <<: *grid-image
+    profiles: ["maintenance"]
+    user: "10001:10001"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    command:
+      - python
+      - -m
+      - grid_api
+      - initialize
+      - --source-gpkg
+      - /data/sources/liander-north-holland-towns.gpkg
+      - --source-retrieved-at
+      - "2026-08-18T09:53:06.188727+00:00"
+      - --pc6-geojson
+      - /crosswalk/alkmaar-cbs-postcode6-2024.geojson
+      - --buurt-pc6-crosswalk
+      - /crosswalk/alkmaar-buurt-pc6-2025.json
+      - --fetch-capaciteitskaart
+      - --capaciteitskaart-reference-period
+      - "2026"
+    environment:
+      GRID_API_DATA_DIR: /data
+      GRID_API_CONTAINER_DIGEST: sha256:7cab44fc8de4a764339490cb261af12dc2098c810dc6dc2a504786cc9dca98e0
+    volumes:
+      - grid-model-data:/data
+      - grid-crosswalk-data:/crosswalk:ro
+    restart: "no"
+
+  grid-api:
+    <<: *grid-image
+    init: true
+    user: "10001:10001"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    environment:
+      GRID_API_DATA_DIR: /data
+      GRID_API_CONTAINER_DIGEST: sha256:7cab44fc8de4a764339490cb261af12dc2098c810dc6dc2a504786cc9dca98e0
+    volumes:
+      - grid-model-data:/data
+    depends_on:
+      grid-init:
+        condition: service_completed_successfully
+        # Optional: a missing Grid snapshot must not keep the other models down.
+        required: false
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; response = urlopen('http://127.0.0.1:8080/ready', timeout=3); assert response.status == 200"
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 20
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.grid-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/grid`)"
+      - "traefik.http.routers.grid-api.entrypoints=web,websecure"
+      - "traefik.http.routers.grid-api.tls=true"
+      - "traefik.http.middlewares.grid-api-strip.stripprefix.prefixes=/models/grid"
+      - "traefik.http.routers.grid-api.middlewares=grid-api-strip"
+      - "traefik.http.services.grid-api.loadbalancer.server.port=8080"
+    restart: unless-stopped
+
+  ## -------------------------------------------------------------
+  ## Initialize and expose the standalone Wind turbine model API.
+  ## -------------------------------------------------------------
+  wind-init:
+    <<: *wind-image
+    user: "10001:10001"
+    command:
+      - python
+      - -m
+      - wind_turbine_map.api.initialize
+      - --mode
+      - real
+    environment:
+      WIND_API_DATA_DIR: /data
+    volumes:
+      - wind-model-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+
+  wind-api:
+    <<: *wind-image
+    user: "10001:10001"
+    environment:
+      WIND_API_DATA_DIR: /data
+    volumes:
+      - wind-model-data:/data
+    depends_on:
+      wind-init:
+        condition: service_completed_successfully
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; response = urlopen('http://127.0.0.1:8080/ready', timeout=3); assert response.status == 200"
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 20
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.wind-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/wind`)"
+      - "traefik.http.routers.wind-api.entrypoints=web,websecure"
+      - "traefik.http.routers.wind-api.tls=true"
+      - "traefik.http.middlewares.wind-api-strip.stripprefix.prefixes=/models/wind"
+      - "traefik.http.routers.wind-api.middlewares=wind-api-strip"
+      - "traefik.http.services.wind-api.loadbalancer.server.port=8080"
+    restart: unless-stopped
+
+  ## -------------------------------------------------------------
+  ## Initialize and expose the standalone Heat network model API.
+  ## -------------------------------------------------------------
+  heat-init:
+    <<: *heat-image
+    user: "10001:10001"
+    command:
+      - python
+      - -m
+      - heat_net_map.api
+      - initialize
+      - --mode
+      - real_source
+      - --run-model
+    volumes:
+      - heat-model-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+
+  heat-api:
+    <<: *heat-image
+    user: "10001:10001"
+    volumes:
+      - heat-model-data:/data
+    depends_on:
+      heat-init:
+        condition: service_completed_successfully
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; response = urlopen('http://127.0.0.1:8080/ready', timeout=3); assert response.status == 200"
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 30
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.heat-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/heat`)"
+      - "traefik.http.routers.heat-api.entrypoints=web,websecure"
+      - "traefik.http.routers.heat-api.tls=true"
+      - "traefik.http.middlewares.heat-api-strip.stripprefix.prefixes=/models/heat"
+      - "traefik.http.routers.heat-api.middlewares=heat-api-strip"
+      - "traefik.http.services.heat-api.loadbalancer.server.port=8080"
+    restart: unless-stopped
+
+  ## ----------------------------------------------------------------
+  ## Aggregate model profiles over explicit Grid assignments.
+  ## ----------------------------------------------------------------
+  congestion-backend:
+    <<: *congestion-image
+    init: true
+    user: "10001:10001"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    environment:
+      CONGESTION_ADAPTER_MODE: http
+      GRID_API_BASE_URL: http://grid-api:8080
+      CONSUMPTION_API_BASE_URL: http://consumption-api:8080
+      PV_API_BASE_URL: http://pv-api:8000
+      PV_API_TIMEOUT_SECONDS: "120"
+      PV_EXPECTED_RELEASE_COMMIT: 0d40dbfa6d30b96b01f1d4e633c13b42c654c1d0
+      PV_EXPECTED_CONTAINER_IMAGE: ghcr.io/jortgroen/pv-map-api@sha256:d35b73fc88dcdb959f8084ede6348e148039ab530282ac1e779a58f6129cf428
+      PV_EXPECTED_MODEL_VERSION: 0.3.0
+      # Private data package of the electrification scenario. Without it that endpoint answers 503.
+      SCENARIO_PACKAGE_DIR: /app/data/scenario-packages/alkmaar-2023-5
+      # Other regions of the dashboard. A missing package disables only its own region.
+      SCENARIO_REGION_PACKAGES: delft=/app/data/scenario-packages/delft-2023-3
+      # Most detailed view the server releases: added_load, metrics or full. The last two make
+      # modelled station load public. The loads do not agree with the figures of the grid operator yet, so the
+      # page warns above them (`loadWarning` of regions.js). With added_load the page hides them by itself.
+      SCENARIO_MAX_VIEW: full
+    volumes:
+      - scenario-packages:/app/data/scenario-packages:ro
+    mem_limit: 1g
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; response = urlopen('http://127.0.0.1:8080/ready', timeout=3); assert response.status == 200"
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 20
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.congestion-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/congestion`)"
+      - "traefik.http.routers.congestion-api.entrypoints=web,websecure"
+      - "traefik.http.routers.congestion-api.tls=true"
+      - "traefik.http.middlewares.congestion-api-strip.stripprefix.prefixes=/models/congestion"
+      # At most 60 requests a minute per client address on average (bursts up to 30), as for the policy API.
+      - "traefik.http.middlewares.congestion-api-ratelimit.ratelimit.average=60"
+      - "traefik.http.middlewares.congestion-api-ratelimit.ratelimit.period=1m"
+      - "traefik.http.middlewares.congestion-api-ratelimit.ratelimit.burst=30"
+      - "traefik.http.routers.congestion-api.middlewares=congestion-api-ratelimit,congestion-api-strip"
+      - "traefik.http.services.congestion-api.loadbalancer.server.port=8080"
+    restart: unless-stopped
+
+  ## -----------------------------------------------------
+  ## Expose the standalone public EV charging model API.
+  ## -----------------------------------------------------
+  ev-api:
+    <<: *ev-image
+    init: true
+    environment:
+      EV_RELEASE_COMMIT: 85502219157070ce6a76ef713fe35cf87fe47088
+      EV_IMAGE_IDENTITY: ghcr.io/jortgroen/ev-map-api@sha256:ddf87bcb190565662f79fdd65aa6b7e752fffaa496e5efc439742b07c91a48bb
+      EV_OUTPUT_DIR: /var/lib/ev-map/outputs
+    volumes:
+      - ev-generated-outputs:/var/lib/ev-map/outputs
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; response = urlopen('http://127.0.0.1:8000/ready', timeout=3); assert response.status == 200"
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 20
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.ev-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/ev`)"
+      - "traefik.http.routers.ev-api.entrypoints=web,websecure"
+      - "traefik.http.routers.ev-api.tls=true"
+      - "traefik.http.middlewares.ev-api-strip.stripprefix.prefixes=/models/ev"
+      - "traefik.http.routers.ev-api.middlewares=ev-api-strip"
+      - "traefik.http.services.ev-api.loadbalancer.server.port=8000"
+    restart: unless-stopped
+
+  ## --------------------------------------------------------------------
+  ## Initialize and expose the standalone annual Consumption Map API.
+  ## --------------------------------------------------------------------
+  consumption-source-cache-init:
+    <<: *consumption-cache-image
+    user: "10001:10001"
+    read_only: true
+    network_mode: none
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - consumption-model-data:/var/lib/consumption-map
+    restart: "no"
+
+  consumption-runtime-init:
+    <<: *consumption-image
+    user: "10001:10001"
+    read_only: true
+    network_mode: none
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    entrypoint:
+      - python
+      - -m
+      - consumption_map.rdp_cli
+    command:
+      - initialize
+      - --source
+      - /var/lib/consumption-map/bootstrap/consumption-source-cache-alkmaar-2023.zip
+      - --data-root
+      - /var/lib/consumption-map
+    depends_on:
+      consumption-source-cache-init:
+        condition: service_completed_successfully
+    volumes:
+      - consumption-model-data:/var/lib/consumption-map
+    restart: "no"
+
+  consumption-api:
+    <<: *consumption-image
+    init: true
+    user: "10001:10001"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      CONSUMPTION_CONTAINER_IMAGE: ghcr.io/jortgroen/consumption-map-api@sha256:67da0c9b1a44bfc5d72ec32133dc0080a478990cf9ef3b542953cb69080b567e
+    depends_on:
+      consumption-runtime-init:
+        condition: service_completed_successfully
+    volumes:
+      - consumption-model-data:/var/lib/consumption-map
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; response = urlopen('http://127.0.0.1:8080/readyz', timeout=3); assert response.status == 200"
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 20
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.consumption-api.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/models/consumption`)"
+      - "traefik.http.routers.consumption-api.entrypoints=web,websecure"
+      - "traefik.http.routers.consumption-api.tls=true"
+      - "traefik.http.middlewares.consumption-api-strip.stripprefix.prefixes=/models/consumption"
+      - "traefik.http.routers.consumption-api.middlewares=consumption-api-strip"
+      - "traefik.http.services.consumption-api.loadbalancer.server.port=8080"
+    restart: unless-stopped
+
+  transformer-profile-init:
+      # Same image as policy-tool-backend, so a rebuild of the backend also updates
+      # the baseline code (a separately named image went stale for weeks).
+      image: ${COMPOSE_PROJECT_NAME}-policy-tool-backend
+      build: ./policy-tool-backend
+      command:
+        - python
+        - -m
+        - profile_cache_init
+        - --output
+        - /app/data/transformer-profiles/baseline-2023.json.gz
+        - --consumption-root
+        - /model-data/consumption
+        - --grid-url
+        - http://grid-api:8080
+        - --pv-url
+        - http://pv-api:8000
+        - --reuse-ready-cache
+      volumes:
+        - transformer-profile-cache:/app/data/transformer-profiles
+        - consumption-model-data:/model-data/consumption:ro
+      depends_on:
+        consumption-api:
+          condition: service_healthy
+        grid-api:
+          condition: service_healthy
+          # Optional: a missing Grid snapshot must not keep the other models down.
+          required: false
+        pv-api:
+          condition: service_healthy
+      restart: "no"
 
 #  ------------------------------------END OF PLAYGROUND -------------------------------------
 
@@ -41,9 +643,37 @@ services:
   ## Use Redis streams for data access of micro-services in real-time.
   ## -----------------------------------------------------------------
   redis:
-    image: "redis:7.2.4-alpine"
-    command: >
-      --requirepass ${REDIS_PASSWORD}
+    # redis:7.2.17-alpine, build of 2026-11-09.
+    # TEMPORARY: built from images/redis, the official image plus current Alpine package updates;
+    # back to redis@<digest> once an official image ships with them.
+    image: ${COMPOSE_PROJECT_NAME}-redis
+    build: ./images/redis
+    # The password is written to a config file at start instead of being passed
+    # as a command-line argument, which any user on the host can read with `ps`.
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set to a non-empty value}
+    entrypoint:
+      - sh
+      - -c
+      - |
+        set -e
+        umask 077
+        [ -n "$$REDIS_PASSWORD" ] || { echo "REDIS_PASSWORD is empty" >&2; exit 1; }
+        nl=$$(printf '\nx'); nl=$${nl%x}; cr=$$(printf '\rx'); cr=$${cr%x}
+        case "$$REDIS_PASSWORD" in
+          *"$$nl"*|*"$$cr"*)
+            echo "REDIS_PASSWORD must not contain a line break" >&2; exit 1;;
+        esac
+        # Inside a quoted Redis directive a backslash and a double quote are
+        # escape characters, so escape them to store the password literally.
+        esc=$$(printf '%s' "$$REDIS_PASSWORD" | sed 's/\\/\\\\/g; s/"/\\"/g')
+        [ -n "$$esc" ] || { echo "could not encode REDIS_PASSWORD" >&2; exit 1; }
+        # A restart reuses the container filesystem: the old file belongs to redis and
+        # the kernel (fs.protected_regular) refuses root to overwrite it in sticky /tmp.
+        rm -f /tmp/redis.conf
+        printf 'requirepass "%s"\n' "$$esc" > /tmp/redis.conf
+        chown redis:redis /tmp/redis.conf
+        exec docker-entrypoint.sh redis-server /tmp/redis.conf
     volumes:
       - redis-data:/data
     restart: always
@@ -65,16 +695,48 @@ services:
   ## Use TimescaleDB for permanent storage of time series data.
   ## ----------------------------------------------------------
   timescale:
-    image: "timescale/timescaledb-ha:pg14-latest" # Use this version for GIS support
+    # PostgreSQL 17 with TimescaleDB 2.31 and PostGIS 3.6. Data lives in the timescale-pg17-data
+    # volume; the old timescale-data volume is kept untouched for rollback.
+    # TEMPORARY: built from images/timescaledb, the digest-pinned official image with current Ubuntu
+    # package updates and without unused tools (see that Dockerfile for when to switch back).
+    # The name keeps "timescaledb-ha" for scripts/preflight-timescale.sh.
+    image: &timescale-image ${COMPOSE_PROJECT_NAME}-timescaledb-ha
+    build: ./images/timescaledb
     environment:
       POSTGRES_USER: ${POSTGRES_ADMIN_USER}
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD}
       TIMESCALEDB_TELEMETRY: "off"
+    depends_on:
+      timescale-guard:
+        condition: service_completed_successfully
     volumes:
-      - timescale-data:/var/lib/postgresql/data
+      # The timescaledb-ha image keeps PGDATA under /home/postgres/pgdata (not
+      # /var/lib/postgresql/data), so the volume must be mounted there or the
+      # database lives in the container's writable layer and is lost when the
+      # container is recreated.
+      - timescale-pg17-data:/home/postgres/pgdata
     restart: always
     ports:
-      - 5432:5432  # only for debugging
+      - "127.0.0.1:5432:5432"  # local diagnostics or an SSH tunnel only
+
+  ## ------------------------------------------------------------------------------
+  ## Fails closed: refuses to start the PostgreSQL 17 database on an empty volume when
+  ## a PostgreSQL 14 database exists (see docs/rdp-deployment-runbook.md).
+  ## ------------------------------------------------------------------------------
+  timescale-guard:
+    image: *timescale-image
+    # Same build as timescale: the image is built locally, so Compose must never try to pull it
+    # (`pull --ignore-buildable` skips only services that have a build).
+    build: ./images/timescaledb
+    user: root
+    entrypoint: ["sh", "/guard.sh"]
+    environment:
+      TIMESCALE_ALLOW_EMPTY_PG17: ${TIMESCALE_ALLOW_EMPTY_PG17:-}
+    volumes:
+      - ./scripts/timescale-upgrade-guard.sh:/guard.sh:ro
+      - timescale-data:/old:ro
+      - timescale-pg17-data:/new:ro
+    restart: "no"
 
   ## ------------------------------------------------------------------------
   ## This micro-service defines the database schema used by the timescale DB.
@@ -98,7 +760,8 @@ services:
   ## This micro-service stores selected data from the Redis stream to the TtimescaleDB.
   ## ----------------------------------------------------------------------------------
   data-sync-service:
-    image: ait1/rdp-redsql:latest-dev
+    build: ./images/redsql
+    image: illuminator-dev-redsql:latest
     environment:
       POSTGRES_USER: ${POSTGRES_DATA_SOURCE_USER}
       POSTGRES_PASSWORD: ${POSTGRES_DATA_SOURCE_PASSWORD}
@@ -119,9 +782,16 @@ services:
   ## Use grafana for visualization of data in the timescale DB.
   ## ----------------------------------------------------------
   grafana:
-    image: grafana/grafana-oss:10.2.3
+    # Grafana 13.0.16 (grafana/grafana is the OSS image; grafana-oss gets no updates since 13.0.2).
+    # TEMPORARY: built from images/grafana, the official image plus current Alpine package updates;
+    # back to grafana/grafana@<digest> once an official image ships with them.
+    image: ${COMPOSE_PROJECT_NAME}-grafana
+    build: ./images/grafana
     environment:
-      GF_SERVER_ROOT_URL: "https://%(domain)s:443/grafana"
+      # Not published through Traefik (the dashboard does not use Grafana).
+      # Use it through an SSH tunnel: ssh -L 3300:127.0.0.1:3300 <server>, then
+      # http://localhost:3300/grafana/
+      GF_SERVER_ROOT_URL: "http://localhost:3300/grafana/"
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
@@ -134,8 +804,11 @@ services:
       db-scheme:
         condition: service_completed_successfully
     restart: always
+    ports:
+      - "127.0.0.1:3300:3000"  # local access or an SSH tunnel only
     labels:
-      - "traefik.enable=true"
+      # The route stays defined so the local override can switch it on (traefik.enable).
+      - "traefik.enable=false"
       - "traefik.http.routers.grafana.rule=HostRegexp(`reformers01.ewi.tudelft.nl`) && (Path(`/grafana`) || PathPrefix(`/grafana/`))"
       - "traefik.http.routers.grafana.service=service-grafana"
       - "traefik.http.services.service-grafana.loadbalancer.server.port=3000"
@@ -187,12 +860,11 @@ services:
   ## Use a reverse proxy to secure this RDP deployment.
   ## --------------------------------------------------
   reverse-proxy:
-    image: traefik:v3.6
+    image: traefik@sha256:b6dce0b5902ca369f049d44a97f4932856472682764e2572f760694a9e61c968 # traefik v3.7.23
     user: root
     ports:
       - "80:80"
       - "443:443"
-      - "8080:8080"  # expose dashboard port
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./certs/config.yml:/etc/traefik/dynamic_conf.yml:ro
@@ -209,8 +881,7 @@ services:
       - "--providers.docker.watch=true"
       - "--providers.file.filename=/etc/traefik/dynamic_conf.yml"
       - "--providers.docker=true"
-      - "--api.insecure=true"  # enable Traefik dashboard
-      - "--api.dashboard=true" # explicitly enable dashboard (safe to add)
+      # The Traefik API/dashboard is only enabled in docker-compose.local.yml.
 
   # ## -------------------------------------------------- 
   # ## Expose the WFS API through the reverse proxy. This container is for static publishing a static WFS file.
@@ -234,34 +905,74 @@ services:
   ## Accessible at: http://localhost/geoserver and https://localhost/geoserver
   ## --------------------------------------------------
   geo:
-    image: kartoza/geoserver:latest
+    # Official GeoServer 3.0.3. PostGIS stores and SLD styles are part of the core, so no extensions
+    # are installed.
+    # TEMPORARY: built from images/geoserver, the official 3.0.3 image plus current Ubuntu package
+    # updates; back to docker.osgeo.org/geoserver@<digest> once an official GeoServer image ships
+    # with current Ubuntu packages.
+    image: ${COMPOSE_PROJECT_NAME}-geoserver
+    build: ./images/geoserver
     environment:
-      - STABLE_EXTENSIONS=postgis-plugin
       - GEOSERVER_ADMIN_USER=${GEOSERVER_ADMIN_USER:?set GEOSERVER_ADMIN_USER in .env}
       - GEOSERVER_ADMIN_PASSWORD=${GEOSERVER_ADMIN_PASSWORD:?set GEOSERVER_ADMIN_PASSWORD in .env}
+      - SKIP_DEMO_DATA=true
+      # Run as the uid/gid that owns ./geo (the former kartoza user).
+      - RUN_UNPRIVILEGED=true
+      - RUN_WITH_USER_UID=2000
+      - RUN_WITH_USER_GID=2000
+      # Same heap, axis order and date encoding as before; static web files stay disabled.
+      - >-
+        EXTRA_JAVA_OPTS=-Xms2G -Xmx4G
+        -Dorg.geotools.referencing.forceXY=true
+        -Dorg.geotools.localDateTimeHandling=true
+        -Duser.timezone=GMT -Dfile.encoding=UTF8
+        -DGEOSERVER_DISABLE_STATIC_WEB_FILES=true
+        -DGEOSERVER_FEATUREINFO_HTML_SCRIPT=SELF
+    # A fresh checkout has geo/security without its untracked secrets (keystore, master
+    # password). The official image only bootstraps security when the directory is absent,
+    # so such an incomplete copy is moved aside (not deleted). A deployed data dir has the
+    # secrets and is left alone.
+    entrypoint:
+      - bash
+      - -c
+      - |
+        d=/opt/geoserver_data/security
+        if [ -d "$$d" ] && [ ! -f "$$d/masterpw/default/passwd" ] && [ ! -f "$$d/geoserver.jceks" ]; then
+          mv "$$d" "/opt/geoserver_data/security.incomplete-$$(date +%s)"
+          echo "geo: moved an incomplete security directory aside; GeoServer creates a new one"
+        fi
+        exec bash /opt/startup.sh
     volumes:
-      - ./geo:/opt/geoserver/data_dir  # optional: persistent config/data
+      - ./geo:/opt/geoserver_data  # persistent config (data lives in PostGIS)
     restart: always
     labels:
       - "traefik.enable=true"
+      # Public: only the OGC service endpoints (exact paths) that the dashboard and GIS clients use.
+      - "traefik.http.routers.geoserver-ows.rule=Host(`reformers01.ewi.tudelft.nl`) && (Path(`/geoserver/ows`) || Path(`/geoserver/wfs`) || Path(`/geoserver/wms`) || Path(`/geoserver/rdp/ows`) || Path(`/geoserver/rdp/wfs`) || Path(`/geoserver/rdp/wms`))"
+      - "traefik.http.routers.geoserver-ows.priority=200"
+      - "traefik.http.routers.geoserver-ows.entrypoints=web,websecure"
+      - "traefik.http.routers.geoserver-ows.tls=true"
+      - "traefik.http.routers.geoserver-ows.service=service-geoserver"
+      # Public OGC requests are served anonymously: any Authorization header is dropped.
+      - "traefik.http.middlewares.geoserver-anonymous.headers.customrequestheaders.Authorization="
+      # At most 600 requests a minute per client address on average, bursts up to 400. One page load asks
+      # 13 to 17 whole layers within a few seconds, so a burst of 400 leaves room for about 20 people loading
+      # the page at once behind one address.
+      - "traefik.http.middlewares.geoserver-ows-ratelimit.ratelimit.average=600"
+      - "traefik.http.middlewares.geoserver-ows-ratelimit.ratelimit.period=1m"
+      - "traefik.http.middlewares.geoserver-ows-ratelimit.ratelimit.burst=400"
+      - "traefik.http.routers.geoserver-ows.middlewares=geoserver-ows-ratelimit,geoserver-anonymous"
+      # Everything else under /geoserver (web admin, REST API, login, GeoWebCache): TU Delft network only
+      # (docker-compose.local.yml widens this to local addresses for development and CI).
+      - "traefik.http.middlewares.geoserver-admin-allowlist.ipallowlist.sourcerange=130.161.0.0/16,131.180.0.0/16,145.94.0.0/16"
+      - "traefik.http.routers.geoserver.middlewares=geoserver-admin-allowlist"
+      - "traefik.http.routers.geoserver.priority=100"
       - "traefik.http.routers.geoserver.rule=Host(`reformers01.ewi.tudelft.nl`) && PathPrefix(`/geoserver`)"
       - "traefik.http.routers.geoserver.entrypoints=web,websecure"
       - "traefik.http.routers.geoserver.tls=true"
       - "traefik.http.routers.geoserver.service=service-geoserver"
       - "traefik.http.services.service-geoserver.loadbalancer.server.port=8080"
   
-  ## --------------------------------------------------
-  ## Publishes GeoJSON files to GeoServer.
-  ## --------------------------------------------------
-  geojson-loader:
-    image: curlimages/curl
-    depends_on:
-      - geo
-    entrypoint: ["sh", "-c"]
-    command: ["/scripts/publish-geojson.sh"]
-    volumes:
-      - ./scripts:/scripts
-
   ## --------------------------------------------------
   ## Pushes layer to  GeoServer through the same network.
   ## --------------------------------------------------
@@ -276,34 +987,85 @@ services:
       POSTGRES_DB: rdp_db
       POSTGRES_USER: ${POSTGRES_ADMIN_USER}
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD}
+      # GeoServer reads the layer tables with this read-only role (the publisher creates
+      # it and grants SELECT on the layer tables only); it must not be the admin user.
+      GEOSERVER_DB_USER: ${GEOSERVER_DB_READER_USER:?set GEOSERVER_DB_READER_USER in .env}
+      GEOSERVER_DB_PASSWORD: ${GEOSERVER_DB_READER_PASSWORD:?set GEOSERVER_DB_READER_PASSWORD in .env}
+      PUBLISHER_MANIFEST_PATH: /app/layer-manifest.json
+      PC6_SOURCE_PATH: /data/alkmaar_energy_map.geojson
+      DELFT_PC6_SOURCE_PATH: /data/delft_energy_map.geojson
+      PV_API_URL: http://pv-api:8000
+      PV_EXPECTED_RELEASE_COMMIT: 0d40dbfa6d30b96b01f1d4e633c13b42c654c1d0
+      PV_EXPECTED_CONTAINER_IMAGE: ghcr.io/jortgroen/pv-map-api@sha256:d35b73fc88dcdb959f8084ede6348e148039ab530282ac1e779a58f6129cf428
+      GRID_API_URL: http://grid-api:8080
+      GRID_EXPECTED_RELEASE_COMMIT: a08f5eade2a94ee0b82e6682632c704fb4740ac4
+      GRID_EXPECTED_CONTAINER_DIGEST: sha256:7cab44fc8de4a764339490cb261af12dc2098c810dc6dc2a504786cc9dca98e0
+      GRID_EXPECTED_DATA_MODE: real_source
+      # Publish grid_capacity_limits whenever Grid offers it; without a stored
+      # capaciteitskaart the other grid layers are still published (with a warning).
+      GRID_REQUIRE_CAPACITY: "false"
+      GRID_EXPORT_BBOX: 4.60,52.50,4.98,52.88
+      WIND_API_URL: http://wind-api:8080
+      WIND_EXPECTED_RELEASE_COMMIT: 91d7443094aa0bb4fecdbcac975fa06b6ea617b0
+      WIND_EXPECTED_CONTAINER_IMAGE: ghcr.io/jortgroen/wind-turbine-map-api:sha-91d7443094aa0bb4fecdbcac975fa06b6ea617b0
+      WIND_EXPECTED_CONTAINER_DIGEST: sha256:66f97333bea9ab3cce5d6704abee4a408086cf75ed55f05e86382decadc51419
+      WIND_EXPECTED_DATA_MODE: real_source
+      HEAT_API_URL: http://heat-api:8080
+      HEAT_EXPECTED_RELEASE_COMMIT: ac539d15d142aa0f6c997c0ae8fdd35a2b96dcb1
+      HEAT_EXPECTED_CONTAINER_DIGEST: sha256:a69ee37e4858f4cf4b80b47aa832effcc1ab3b2c25d310e05a3eefa0ae64fe64
+      HEAT_EXPECTED_DATA_MODE: real_source
+      EV_API_URL: http://ev-api:8000
+      EV_EXPECTED_RELEASE_COMMIT: 85502219157070ce6a76ef713fe35cf87fe47088
+      EV_EXPECTED_CONTAINER_IMAGE: ghcr.io/jortgroen/ev-map-api@sha256:ddf87bcb190565662f79fdd65aa6b7e752fffaa496e5efc439742b07c91a48bb
+      CONSUMPTION_API_URL: http://consumption-api:8080
+      CONSUMPTION_EXPECTED_RELEASE_COMMIT: c1baad4e87e189e495c2ec40654b79c67ed4acab
+      CONSUMPTION_EXPECTED_CONTAINER_IMAGE: ghcr.io/jortgroen/consumption-map-api@sha256:67da0c9b1a44bfc5d72ec32133dc0080a478990cf9ef3b542953cb69080b567e
+      GEOSERVER_WORKSPACE: rdp
+      GEOSERVER_DATASTORE: rdp_postgis
+      PUBLISH_INTERVAL_SECONDS: 10
+      PUBLISH_MODELS: ${PUBLISH_MODELS:-}
     depends_on:
-      - geo
+      geo:
+        condition: service_started
+      timescale:
+        condition: service_started
+      db-scheme:
+        condition: service_completed_successfully
+      pv-api:
+        condition: service_healthy
+      grid-api:
+        condition: service_healthy
+        # Optional: a missing Grid snapshot must not keep the other models down.
+        required: false
+      wind-api:
+        condition: service_healthy
+      heat-api:
+        condition: service_healthy
+      ev-api:
+        condition: service_healthy
+      consumption-api:
+        condition: service_healthy
     networks:
       - default
     volumes:
-      - ./geo:/opt/geoserver/data_dir
-
-
-  ## ---------------------------------------------------------------------------------
-  ## For debugging: use Redis Insight browser to explore the content of redis streams.
-  ## ---------------------------------------------------------------------------------
-  redis-insight:
-    image: redis/redisinsight
-    restart: always
-    environment:
-      - RI_REDIS_HOST0=redis
-      - RI_REDIS_PORT0=6379
-      - RI_REDIS_PASSWORD0=${REDIS_PASSWORD}
-      - RI_REDIS_ALIAS0=Tutorial Redis Database
-    ports:
-      - 5540:5540
-    depends_on:
-      - redis
+      - ./policy-tool-frontend/data/alkmaar_energy_map.geojson:/data/alkmaar_energy_map.geojson:ro
+      - ./policy-tool-frontend/data/delft_energy_map.geojson:/data/delft_energy_map.geojson:ro
+    restart: unless-stopped
 
 
 volumes:
   redis-data:
-  timescale-data:
+  timescale-data:  # PostgreSQL 14 data, kept for rollback only
+  timescale-pg17-data:
   grafana-data:
   volumes:
-  policy-tool-data:
+  transformer-profile-cache:
+  pv-raw-cache:
+  pv-generated-outputs:
+  grid-crosswalk-data:
+  grid-model-data:
+  wind-model-data:
+  heat-model-data:
+  ev-generated-outputs:
+  consumption-model-data:
+  scenario-packages:  # filled by hand; modelled station load, never public

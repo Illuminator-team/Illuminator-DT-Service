@@ -1,0 +1,172 @@
+[
+ {
+  "name": "HVC waste and bioenergy plant",
+  "kind": "generation",
+  "lon": 4.76156,
+  "lat": 52.61,
+  "what": "Burns waste and biomass; also feeds the heat network",
+  "power": "About 70 MW electric",
+  "postcode": "1812RD",
+  "source": "PBL, decarbonisation options for the Dutch waste incineration industry, 2022"
+ },
+ {
+  "name": "Wind turbine, Boekelermeer",
+  "kind": "generation",
+  "lon": 4.7523,
+  "lat": 52.593,
+  "what": "Wind turbine",
+  "power": "2.05 MW",
+  "postcode": "1812RC",
+  "source": "RIVM wind turbine register, January 2026"
+ },
+ {
+  "name": "Wind turbine, Boekelermeer",
+  "kind": "generation",
+  "lon": 4.7538,
+  "lat": 52.5959,
+  "what": "Wind turbine",
+  "power": "2.3 MW",
+  "postcode": "1812RC",
+  "source": "RIVM wind turbine register, January 2026"
+ },
+ {
+  "name": "Wind turbine, Boekelermeer",
+  "kind": "generation",
+  "lon": 4.7571,
+  "lat": 52.6023,
+  "what": "Wind turbine",
+  "power": "2.3 MW",
+  "postcode": "1812RC",
+  "source": "RIVM wind turbine register, January 2026"
+ },
+ {
+  "name": "Wind turbine, Boekelermeer",
+  "kind": "generation",
+  "lon": 4.7586,
+  "lat": 52.6052,
+  "what": "Wind turbine",
+  "power": "2.3 MW",
+  "postcode": "1812RN",
+  "source": "RIVM wind turbine register, January 2026"
+ },
+ {
+  "name": "Solar park Boekelermeer",
+  "kind": "generation",
+  "lon": 4.7545,
+  "lat": 52.5979,
+  "what": "Solar park on a former landfill",
+  "power": "2.38 MWp",
+  "postcode": "1812LV",
+  "source": "OpenStreetMap contributors; RVO, SDE projects, July 2026"
+ },
+ {
+  "name": "Solar park of the sewage treatment plant",
+  "kind": "generation",
+  "lon": 4.74088,
+  "lat": 52.64263,
+  "what": "Solar park; the point is at the address, not at the panels",
+  "power": "At least 1 MWp, exact power not published",
+  "postcode": "1817ET",
+  "source": "RVO, SDE projects, July 2026"
+ },
+ {
+  "name": "Solar field Terborchlaan",
+  "kind": "generation",
+  "lon": 4.71454,
+  "lat": 52.63326,
+  "what": "Solar field; the point is at the address, not at the panels",
+  "power": "Less than 1 MWp, exact power not published",
+  "postcode": "1816MH",
+  "source": "RVO, SDE projects, July 2026"
+ },
+ {
+  "name": "Hospital Noordwest Ziekenhuisgroep",
+  "kind": "use",
+  "lon": 4.73716,
+  "lat": 52.6281,
+  "what": "Hospital",
+  "power": "Not published",
+  "postcode": "1815JD",
+  "source": "Public address"
+ },
+ {
+  "name": "Transformer room of a large customer",
+  "kind": "use",
+  "lon": 4.83518,
+  "lat": 52.63294,
+  "what": "The grid operator lists this room as being for one large customer. Who it is and how much is used is not published",
+  "power": "Not published",
+  "postcode": "1842EJ",
+  "source": "Liander open data (electricity grid), August 2026"
+ },
+ {
+  "name": "Transformer room of a large customer",
+  "kind": "use",
+  "lon": 4.82217,
+  "lat": 52.62949,
+  "what": "The grid operator lists this room as being for one large customer. Who it is and how much is used is not published",
+  "power": "Not published",
+  "postcode": "1842EE",
+  "source": "Liander open data (electricity grid), August 2026"
+ },
+ {
+  "name": "Transformer room of a large customer",
+  "kind": "use",
+  "lon": 4.72597,
+  "lat": 52.64465,
+  "what": "The grid operator lists this room as being for one large customer. Who it is and how much is used is not published",
+  "power": "Not published",
+  "postcode": "1817MR",
+  "source": "Liander open data (electricity grid), August 2026"
+ },
+ {
+  "name": "Transformer room of a large customer",
+  "kind": "use",
+  "lon": 4.7638,
+  "lat": 52.60224,
+  "what": "The grid operator lists this room as being for one large customer. Who it is and how much is used is not published",
+  "power": "Not published",
+  "postcode": "1847LH",
+  "source": "Liander open data (electricity grid), August 2026"
+ },
+ {
+  "name": "Transformer room of a large customer",
+  "kind": "use",
+  "lon": 4.75128,
+  "lat": 52.59649,
+  "what": "The grid operator lists this room as being for one large customer. Who it is and how much is used is not published",
+  "power": "Not published",
+  "postcode": "1812RC",
+  "source": "Liander open data (electricity grid), August 2026"
+ },
+ {
+  "name": "Transformer room shared with a large customer",
+  "kind": "use",
+  "lon": 4.74704,
+  "lat": 52.63206,
+  "what": "The grid operator lists this room as being for a large customer and for the public grid. Who it is and how much is used is not published",
+  "power": "Not published",
+  "postcode": "1811KR",
+  "source": "Liander open data (electricity grid), August 2026"
+ },
+ {
+  "name": "Transformer room shared with a large customer",
+  "kind": "use",
+  "lon": 4.74549,
+  "lat": 52.63669,
+  "what": "The grid operator lists this room as being for a large customer and for the public grid. Who it is and how much is used is not published",
+  "power": "Not published",
+  "postcode": "1815AB",
+  "source": "Liander open data (electricity grid), August 2026"
+ },
+ {
+  "name": "Transformer room shared with a large customer",
+  "kind": "use",
+  "lon": 4.76495,
+  "lat": 52.62605,
+  "what": "The grid operator lists this room as being for a large customer and for the public grid. Who it is and how much is used is not published",
+  "power": "Not published",
+  "postcode": "1821BK",
+  "source": "Liander open data (electricity grid), August 2026"
+ }
+]

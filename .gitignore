@@ -22,3 +22,7 @@
 *.ipynb
 geo/global.xml
 illuminator-output/*
+/geo/security.incomplete-*/
+
+# Data with a row per address: never in this public repository (see source-data/README.md)
+/source-data/*/data/

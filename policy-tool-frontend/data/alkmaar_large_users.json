@@ -1,0 +1,847 @@
+{
+ "neighbourhoods": {
+  "BU03610100": {
+   "large_use_kwh": 2346956,
+   "small_use_kwh": 2435013,
+   "large_feed_in_kwh": 413580,
+   "small_feed_in_kwh": 613794,
+   "postcodes": {
+    "OS OUDORP 10-2i": 49,
+    "OS ALKMAAR 10-1i": 1,
+    "": 1
+   }
+  },
+  "BU03610101": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 1589524,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 374073,
+   "postcodes": {
+    "OS OUDORP 10-1i": 29,
+    "OS OUDORP 10-2i": 5
+   }
+  },
+  "BU03610102": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 2541163,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 374342,
+   "postcodes": {
+    "OS OUDORP 10-1i": 33,
+    "OS OUDORP 10-2i": 26
+   }
+  },
+  "BU03610103": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 1067624,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 229340,
+   "postcodes": {
+    "OS OUDORP 10-1i": 33
+   }
+  },
+  "BU03610104": {
+   "large_use_kwh": 2253239,
+   "small_use_kwh": 2606984,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 351481,
+   "postcodes": {
+    "OS OUDORP 10-1i": 36,
+    "OS ALKMAAR 10-1i": 2,
+    "": 1
+   }
+  },
+  "BU03610105": {
+   "large_use_kwh": 4648323,
+   "small_use_kwh": 2608655,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 310093,
+   "postcodes": {
+    "OS OUDORP 10-1i": 28,
+    "OS ALKMAAR 10-1i": 19
+   }
+  },
+  "BU03610106": {
+   "large_use_kwh": 746983,
+   "small_use_kwh": 2258366,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 449238,
+   "postcodes": {
+    "OS ALKMAAR 10-1i": 26,
+    "OS OUDORP 10-1i": 8
+   }
+  },
+  "BU03610107": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 912998,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 173740,
+   "postcodes": {
+    "OS ALKMAAR 10-1i": 18
+   }
+  },
+  "BU03610108": {
+   "large_use_kwh": 581226,
+   "small_use_kwh": 2538301,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 684324,
+   "postcodes": {
+    "OS ALKMAAR 10-1i": 41,
+    "OS OUDORP 10-1i": 5
+   }
+  },
+  "BU03610109": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 2278610,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 500563,
+   "postcodes": {
+    "OS OUDORP 10-1i": 16,
+    "OS ALKMAAR 10-1i": 13,
+    "OS OUDORP 10-2i": 4
+   }
+  },
+  "BU03610200": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 3120581,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 1087283,
+   "postcodes": {
+    "OS OUDORP 10-2i": 37,
+    "OS OUDORP 10-1i": 11,
+    "OS OTERLEEK 10-4i": 2
+   }
+  },
+  "BU03610201": {
+   "large_use_kwh": 3090290,
+   "small_use_kwh": 3089841,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 1276219,
+   "postcodes": {
+    "OS OUDORP 10-2i": 39,
+    "OS OTERLEEK 10-4i": 15,
+    "OS OUDORP 10-1i": 13
+   }
+  },
+  "BU03610202": {
+   "large_use_kwh": 891031,
+   "small_use_kwh": 3015477,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 1145610,
+   "postcodes": {
+    "OS OUDORP 10-2i": 29,
+    "OS OUDORP 10-1i": 27,
+    "OS OTERLEEK 10-4i": 1
+   }
+  },
+  "BU03610203": {
+   "large_use_kwh": 5534869,
+   "small_use_kwh": 4936696,
+   "large_feed_in_kwh": 275114,
+   "small_feed_in_kwh": 918312,
+   "postcodes": {
+    "OS OUDORP 10-1i": 45,
+    "OS OUDORP 10-2i": 6,
+    "": 1
+   }
+  },
+  "BU03610204": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 2541124,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 711060,
+   "postcodes": {
+    "OS OUDORP 10-2i": 40,
+    "OS OUDORP 10-1i": 7,
+    "": 1
+   }
+  },
+  "BU03610205": {
+   "large_use_kwh": 221995,
+   "small_use_kwh": 639336,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 244306,
+   "postcodes": {
+    "OS OUDORP 10-2i": 12
+   }
+  },
+  "BU03610206": {
+   "large_use_kwh": 678852,
+   "small_use_kwh": 1331110,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 508862,
+   "postcodes": {
+    "OS OUDORP 10-2i": 35
+   }
+  },
+  "BU03610208": {
+   "large_use_kwh": 1705415,
+   "small_use_kwh": 2394529,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 1035519,
+   "postcodes": {
+    "OS OUDORP 10-1i": 20
+   }
+  },
+  "BU03610209": {
+   "large_use_kwh": 10139541,
+   "small_use_kwh": 3803213,
+   "large_feed_in_kwh": 1140292,
+   "small_feed_in_kwh": 577873,
+   "postcodes": {
+    "OS OUDORP 10-1i": 22
+   }
+  },
+  "BU03610300": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 3591464,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 595229,
+   "postcodes": {
+    "OS OUDORP 10-2i": 45,
+    "OS OUDORP 10-1i": 23
+   }
+  },
+  "BU03610301": {
+   "large_use_kwh": 5638822,
+   "small_use_kwh": 3812935,
+   "large_feed_in_kwh": 540609,
+   "small_feed_in_kwh": 283574,
+   "postcodes": {
+    "OS OUDORP 10-2i": 37,
+    "OS HEILOO 10-1i": 1
+   }
+  },
+  "BU03610302": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 3133292,
+   "large_feed_in_kwh": 231723,
+   "small_feed_in_kwh": 488718,
+   "postcodes": {
+    "OS OUDORP 10-2i": 77
+   }
+  },
+  "BU03610303": {
+   "large_use_kwh": 2605225,
+   "small_use_kwh": 1893943,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 316233,
+   "postcodes": {
+    "OS OUDORP 10-2i": 37,
+    "": 1
+   }
+  },
+  "BU03610308": {
+   "large_use_kwh": 34882630,
+   "small_use_kwh": 3652101,
+   "large_feed_in_kwh": 13138470,
+   "small_feed_in_kwh": 804735,
+   "postcodes": {
+    "OS HEILOO 10-1i": 15,
+    "OS OTERLEEK 10-2i": 1
+   }
+  },
+  "BU03610309": {
+   "large_use_kwh": 13779774,
+   "small_use_kwh": 1507850,
+   "large_feed_in_kwh": 517641035,
+   "small_feed_in_kwh": 174465,
+   "postcodes": {
+    "OS HEILOO 10-1i": 8,
+    "OS OUDORP 10-2i": 2,
+    "": 1
+   }
+  },
+  "BU03610400": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 4612376,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 985185,
+   "postcodes": {
+    "OS ALKMAAR 10-1i": 93
+   }
+  },
+  "BU03610401": {
+   "large_use_kwh": 1289690,
+   "small_use_kwh": 5475439,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 924999,
+   "postcodes": {
+    "OS ALKMAAR 10-1i": 97
+   }
+  },
+  "BU03610402": {
+   "large_use_kwh": 393663,
+   "small_use_kwh": 1957831,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 464259,
+   "postcodes": {
+    "OS ALKMAAR 10-1i": 34
+   }
+  },
+  "BU03610403": {
+   "large_use_kwh": 7196834,
+   "small_use_kwh": 2228004,
+   "large_feed_in_kwh": null,
+   "small_feed_in_kwh": 291442,
+   "postcodes": {
+    "OS ALKMAAR 10-1i": 44
+   }
+  },
+  "BU03610404": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 2917623,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 1232901,
+   "postcodes": {
+    "OS ALKMAAR 10-1i": 63
+   }
+  },
+  "BU03610409": {
+   "large_use_kwh": 14733565,
+   "small_use_kwh": 2063237,
+   "large_feed_in_kwh": 380296,
+   "small_feed_in_kwh": 257510,
+   "postcodes": {
+    "OS ALKMAAR 10-1i": 21,
+    "OS OTERLEEK 10-2i": 1
+   }
+  },
+  "BU03610500": {
+   "large_use_kwh": 1340094,
+   "small_use_kwh": 3614453,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 719641,
+   "postcodes": {
+    "OS ALKMAAR 10-1i": 50,
+    "OS OUDORP 10-1i": 13
+   }
+  },
+  "BU03610501": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 813341,
+   "large_feed_in_kwh": null,
+   "small_feed_in_kwh": 61551,
+   "postcodes": {
+    "OS ALKMAAR 10-1i": 16
+   }
+  },
+  "BU03610502": {
+   "large_use_kwh": 433879,
+   "small_use_kwh": 2686009,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 734592,
+   "postcodes": {
+    "OS OUDORP 10-1i": 40,
+    "OS ALKMAAR 10-1i": 19
+   }
+  },
+  "BU03610503": {
+   "large_use_kwh": 437297,
+   "small_use_kwh": 2229870,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 424610,
+   "postcodes": {
+    "OS OUDORP 10-1i": 22,
+    "OS ALKMAAR 10-1i": 22
+   }
+  },
+  "BU03610600": {
+   "large_use_kwh": 692208,
+   "small_use_kwh": 4516412,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 1277727,
+   "postcodes": {
+    "OS ALKMAAR 10-1i": 94
+   }
+  },
+  "BU03610601": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 3390899,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 1072870,
+   "postcodes": {
+    "OS WARMENHUIZEN 10-1i": 55,
+    "OS ALKMAAR 10-1i": 21
+   }
+  },
+  "BU03610602": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 3595413,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 1315572,
+   "postcodes": {
+    "OS OUDORP 10-1i": 70,
+    "OS ALKMAAR 10-1i": 4
+   }
+  },
+  "BU03610603": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 3982093,
+   "large_feed_in_kwh": 1271042,
+   "small_feed_in_kwh": 1009311,
+   "postcodes": {
+    "OS ALKMAAR 10-1i": 47,
+    "OS OUDORP 10-1i": 37
+   }
+  },
+  "BU03610604": {
+   "large_use_kwh": 3358751,
+   "small_use_kwh": 5441124,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 521214,
+   "postcodes": {
+    "OS ALKMAAR 10-1i": 86,
+    "": 3
+   }
+  },
+  "BU03610700": {
+   "large_use_kwh": 924280,
+   "small_use_kwh": 3646894,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 1245427,
+   "postcodes": {
+    "OS OUDORP 10-1i": 53
+   }
+  },
+  "BU03610701": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 3078480,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 1361287,
+   "postcodes": {
+    "OS WARMENHUIZEN 10-1i": 42,
+    "OS OUDORP 10-1i": 37,
+    "OS ALKMAAR 10-1i": 1
+   }
+  },
+  "BU03610702": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 3244743,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 1110877,
+   "postcodes": {
+    "OS WARMENHUIZEN 10-1i": 68,
+    "OS ALKMAAR 10-1i": 2
+   }
+  },
+  "BU03610703": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 2789726,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 1193375,
+   "postcodes": {
+    "OS WARMENHUIZEN 10-1i": 54
+   }
+  },
+  "BU03610704": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 2801053,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 1284139,
+   "postcodes": {
+    "OS OUDORP 10-1i": 33,
+    "OS OUDORP 10-2i": 12,
+    "OS WARMENHUIZEN 10-1i": 4
+   }
+  },
+  "BU03610709": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 150259,
+   "large_feed_in_kwh": null,
+   "small_feed_in_kwh": 132948,
+   "postcodes": {
+    "OS WARMENHUIZEN 10-1i": 1
+   }
+  },
+  "BU03610800": {
+   "large_use_kwh": 6663996,
+   "small_use_kwh": 14014914,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 304712,
+   "postcodes": {
+    "OS ALKMAAR 10-1i": 81,
+    "OS OUDORP 10-2i": 42,
+    "OS OUDORP 10-1i": 1,
+    "": 1
+   }
+  },
+  "BU03610801": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 7446443,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 516218,
+   "postcodes": {
+    "OS OUDORP 10-1i": 38,
+    "OS OUDORP 10-2i": 36,
+    "OS ALKMAAR 10-1i": 8,
+    "": 1
+   }
+  },
+  "BU03610802": {
+   "large_use_kwh": 11939990,
+   "small_use_kwh": 3893349,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 291847,
+   "postcodes": {
+    "OS ALKMAAR 10-1i": 60,
+    "": 1
+   }
+  },
+  "BU03610803": {
+   "large_use_kwh": 7520112,
+   "small_use_kwh": 3827740,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 267440,
+   "postcodes": {
+    "OS OUDORP 10-1i": 14,
+    "OS OUDORP 10-2i": 2
+   }
+  },
+  "BU03610900": {
+   "large_use_kwh": 666369,
+   "small_use_kwh": 1423544,
+   "large_feed_in_kwh": 1276309,
+   "small_feed_in_kwh": 707783,
+   "postcodes": {
+    "OS OTERLEEK 10-4i": 15,
+    "OS OTERLEEK 10-2i": 4
+   }
+  },
+  "BU03610901": {
+   "large_use_kwh": null,
+   "small_use_kwh": 461733,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 185188,
+   "postcodes": {
+    "OS OTERLEEK 10-4i": 4,
+    "OS OTERLEEK 10-2i": 1
+   }
+  },
+  "BU03610902": {
+   "large_use_kwh": 2209388,
+   "small_use_kwh": 4168523,
+   "large_feed_in_kwh": 550599,
+   "small_feed_in_kwh": 1548896,
+   "postcodes": {
+    "OS OTERLEEK 10-2i": 24,
+    "OS OTERLEEK 10-4i": 22
+   }
+  },
+  "BU03610903": {
+   "large_use_kwh": 1230878,
+   "small_use_kwh": 2232922,
+   "large_feed_in_kwh": 281394,
+   "small_feed_in_kwh": 882243,
+   "postcodes": {
+    "OS OTERLEEK 10-4i": 36
+   }
+  },
+  "BU03610904": {
+   "large_use_kwh": 1454983,
+   "small_use_kwh": 2236095,
+   "large_feed_in_kwh": 893202,
+   "small_feed_in_kwh": 766397,
+   "postcodes": {
+    "OS OTERLEEK 10-2i": 14,
+    "OS KROMMENIE 50-1i": 1,
+    "OS OUDORP 10-1i": 1
+   }
+  },
+  "BU03610905": {
+   "large_use_kwh": 352342,
+   "small_use_kwh": 659564,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 186150,
+   "postcodes": {
+    "OS OTERLEEK 10-2i": 10
+   }
+  },
+  "BU03610906": {
+   "large_use_kwh": 304838,
+   "small_use_kwh": 1525713,
+   "large_feed_in_kwh": 798409,
+   "small_feed_in_kwh": 497335,
+   "postcodes": {
+    "OS OTERLEEK 10-4i": 22
+   }
+  },
+  "BU03611000": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 269305,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 61865,
+   "postcodes": {
+    "OS OTERLEEK 10-4i": 2
+   }
+  },
+  "BU03611001": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 1127784,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 534673,
+   "postcodes": {
+    "OS KROMMENIE 50-1i": 19,
+    "OS OTERLEEK 10-2i": 1
+   }
+  },
+  "BU03611002": {
+   "large_use_kwh": 321227,
+   "small_use_kwh": 1464603,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 682290,
+   "postcodes": {
+    "OS OTERLEEK 10-4i": 21,
+    "OS KROMMENIE 50-1i": 2
+   }
+  },
+  "BU03611003": {
+   "large_use_kwh": 2401978,
+   "small_use_kwh": 7748921,
+   "large_feed_in_kwh": 626025,
+   "small_feed_in_kwh": 1963464,
+   "postcodes": {
+    "OS PURMEREND SCHAEPMANSTRAAT 50-1i": 123,
+    "": 2,
+    "OS OTERLEEK 10-4i": 1
+   }
+  },
+  "BU03611004": {
+   "large_use_kwh": 901775,
+   "small_use_kwh": 559667,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 64461,
+   "postcodes": {
+    "OS PURMEREND SCHAEPMANSTRAAT 50-1i": 4,
+    "OS KROMMENIE 50-1i": 1
+   }
+  },
+  "BU03611005": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 1116418,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 593652,
+   "postcodes": {
+    "OS PURMEREND SCHAEPMANSTRAAT 50-1i": 6,
+    "OS KROMMENIE 50-1i": 3
+   }
+  },
+  "BU03611006": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 639077,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 211557,
+   "postcodes": {
+    "OS KROMMENIE 50-1i": 12
+   }
+  },
+  "BU03611100": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 3977806,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 1844070,
+   "postcodes": {
+    "OS OUDORP 10-1i": 33,
+    "": 1
+   }
+  },
+  "BU03611101": {
+   "large_use_kwh": 0,
+   "small_use_kwh": 2683511,
+   "large_feed_in_kwh": 0,
+   "small_feed_in_kwh": 1677966,
+   "postcodes": {
+    "OS OUDORP 10-1i": 33
+   }
+  }
+ },
+ "sites": [
+  {
+   "name": "HVC waste and bioenergy plant",
+   "kind": "generation",
+   "lon": 4.76156,
+   "lat": 52.61,
+   "what": "Burns waste and biomass; also feeds the heat network",
+   "power": "About 70 MW electric",
+   "postcode": "1812RD",
+   "source": "PBL, decarbonisation options for the Dutch waste incineration industry, 2022",
+   "station": null
+  },
+  {
+   "name": "Wind turbine, Boekelermeer",
+   "kind": "generation",
+   "lon": 4.7523,
+   "lat": 52.593,
+   "what": "Wind turbine",
+   "power": "2.05 MW",
+   "postcode": "1812RC",
+   "source": "RIVM wind turbine register, January 2026",
+   "station": "OS HEILOO 10-1i"
+  },
+  {
+   "name": "Wind turbine, Boekelermeer",
+   "kind": "generation",
+   "lon": 4.7538,
+   "lat": 52.5959,
+   "what": "Wind turbine",
+   "power": "2.3 MW",
+   "postcode": "1812RC",
+   "source": "RIVM wind turbine register, January 2026",
+   "station": "OS HEILOO 10-1i"
+  },
+  {
+   "name": "Wind turbine, Boekelermeer",
+   "kind": "generation",
+   "lon": 4.7571,
+   "lat": 52.6023,
+   "what": "Wind turbine",
+   "power": "2.3 MW",
+   "postcode": "1812RC",
+   "source": "RIVM wind turbine register, January 2026",
+   "station": "OS HEILOO 10-1i"
+  },
+  {
+   "name": "Wind turbine, Boekelermeer",
+   "kind": "generation",
+   "lon": 4.7586,
+   "lat": 52.6052,
+   "what": "Wind turbine",
+   "power": "2.3 MW",
+   "postcode": "1812RN",
+   "source": "RIVM wind turbine register, January 2026",
+   "station": "OS HEILOO 10-1i"
+  },
+  {
+   "name": "Solar park Boekelermeer",
+   "kind": "generation",
+   "lon": 4.7545,
+   "lat": 52.5979,
+   "what": "Solar park on a former landfill",
+   "power": "2.38 MWp",
+   "postcode": "1812LV",
+   "source": "OpenStreetMap contributors; RVO, SDE projects, July 2026",
+   "station": "OS HEILOO 10-1i"
+  },
+  {
+   "name": "Solar park of the sewage treatment plant",
+   "kind": "generation",
+   "lon": 4.74088,
+   "lat": 52.64263,
+   "what": "Solar park; the point is at the address, not at the panels",
+   "power": "At least 1 MWp, exact power not published",
+   "postcode": "1817ET",
+   "source": "RVO, SDE projects, July 2026",
+   "station": "OS ALKMAAR 10-1i"
+  },
+  {
+   "name": "Solar field Terborchlaan",
+   "kind": "generation",
+   "lon": 4.71454,
+   "lat": 52.63326,
+   "what": "Solar field; the point is at the address, not at the panels",
+   "power": "Less than 1 MWp, exact power not published",
+   "postcode": "1816MH",
+   "source": "RVO, SDE projects, July 2026",
+   "station": "OS ALKMAAR 10-1i"
+  },
+  {
+   "name": "Hospital Noordwest Ziekenhuisgroep",
+   "kind": "use",
+   "lon": 4.73716,
+   "lat": 52.6281,
+   "what": "Hospital",
+   "power": "Not published",
+   "postcode": "1815JD",
+   "source": "Public address",
+   "station": "OS ALKMAAR 10-1i"
+  },
+  {
+   "name": "Transformer room of a large customer",
+   "kind": "use",
+   "lon": 4.83518,
+   "lat": 52.63294,
+   "what": "The grid operator lists this room as being for one large customer. Who it is and how much is used is not published",
+   "power": "Not published",
+   "postcode": "1842EJ",
+   "source": "Liander open data (electricity grid), August 2026",
+   "station": "OS OTERLEEK 10-4i"
+  },
+  {
+   "name": "Transformer room of a large customer",
+   "kind": "use",
+   "lon": 4.82217,
+   "lat": 52.62949,
+   "what": "The grid operator lists this room as being for one large customer. Who it is and how much is used is not published",
+   "power": "Not published",
+   "postcode": "1842EE",
+   "source": "Liander open data (electricity grid), August 2026",
+   "station": "OS OTERLEEK 10-2i"
+  },
+  {
+   "name": "Transformer room of a large customer",
+   "kind": "use",
+   "lon": 4.72597,
+   "lat": 52.64465,
+   "what": "The grid operator lists this room as being for one large customer. Who it is and how much is used is not published",
+   "power": "Not published",
+   "postcode": "1817MR",
+   "source": "Liander open data (electricity grid), August 2026",
+   "station": "OS ALKMAAR 10-1i"
+  },
+  {
+   "name": "Transformer room of a large customer",
+   "kind": "use",
+   "lon": 4.7638,
+   "lat": 52.60224,
+   "what": "The grid operator lists this room as being for one large customer. Who it is and how much is used is not published",
+   "power": "Not published",
+   "postcode": "1847LH",
+   "source": "Liander open data (electricity grid), August 2026",
+   "station": "OS OUDORP 10-1i"
+  },
+  {
+   "name": "Transformer room of a large customer",
+   "kind": "use",
+   "lon": 4.75128,
+   "lat": 52.59649,
+   "what": "The grid operator lists this room as being for one large customer. Who it is and how much is used is not published",
+   "power": "Not published",
+   "postcode": "1812RC",
+   "source": "Liander open data (electricity grid), August 2026",
+   "station": "OS HEILOO 10-1i"
+  },
+  {
+   "name": "Transformer room shared with a large customer",
+   "kind": "use",
+   "lon": 4.74704,
+   "lat": 52.63206,
+   "what": "The grid operator lists this room as being for a large customer and for the public grid. Who it is and how much is used is not published",
+   "power": "Not published",
+   "postcode": "1811KR",
+   "source": "Liander open data (electricity grid), August 2026",
+   "station": "OS OUDORP 10-2i"
+  },
+  {
+   "name": "Transformer room shared with a large customer",
+   "kind": "use",
+   "lon": 4.74549,
+   "lat": 52.63669,
+   "what": "The grid operator lists this room as being for a large customer and for the public grid. Who it is and how much is used is not published",
+   "power": "Not published",
+   "postcode": "1815AB",
+   "source": "Liander open data (electricity grid), August 2026",
+   "station": "OS ALKMAAR 10-1i"
+  },
+  {
+   "name": "Transformer room shared with a large customer",
+   "kind": "use",
+   "lon": 4.76495,
+   "lat": 52.62605,
+   "what": "The grid operator lists this room as being for a large customer and for the public grid. Who it is and how much is used is not published",
+   "power": "Not published",
+   "postcode": "1821BK",
+   "source": "Liander open data (electricity grid), August 2026",
+   "station": "OS OUDORP 10-1i"
+  }
+ ]
+}

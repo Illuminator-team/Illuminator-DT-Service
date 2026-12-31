@@ -1,0 +1,162 @@
+services:
+  heat-init:
+    command:
+      - python
+      - -m
+      - heat_net_map.api
+      - initialize
+      - --mode
+      - fixture
+      - --allow-fixture
+
+  reverse-proxy:
+    ports: !override
+      - "18080:80"
+      - "18443:443"
+
+  timescale:
+    ports: !override
+      - "15432:5432"
+
+  grafana:
+    profiles:
+      - extended-rdp
+
+  data-sync-service:
+    profiles:
+      - extended-rdp
+
+  weather-data-service:
+    profiles:
+      - extended-rdp
+
+  frequency-data-service:
+    profiles:
+      - extended-rdp
+
+  pv-sim-service:
+    profiles:
+      - extended-rdp
+
+  illuminator-service:
+    profiles:
+      - extended-rdp
+
+  grid-init:
+    command:
+      - python
+      - -m
+      - grid_api
+      - initialize
+      - --fixture
+      - /fixtures/alkmaar_grid_fixture.json
+      - --allow-fixture
+    volumes:
+      - ./tests/fixtures/grid/alkmaar_grid_fixture.json:/fixtures/alkmaar_grid_fixture.json:ro
+
+  layer-publisher:
+    environment:
+      GRID_EXPECTED_DATA_MODE: fixture
+      # The grid fixture build has no capaciteitskaart.
+      GRID_REQUIRE_CAPACITY: "false"
+      GRID_EXPORT_BBOX: 4.74454,52.629131,4.835248,52.644642
+      HEAT_EXPECTED_DATA_MODE: fixture
+
+  orchestration-grid-init:
+    image: ghcr.io/jortgroen/liander-grid-model-api@sha256:7cab44fc8de4a764339490cb261af12dc2098c810dc6dc2a504786cc9dca98e0
+    user: "10001:10001"
+    network_mode: none
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    command:
+      - python
+      - -m
+      - grid_api
+      - initialize
+      - --fixture
+      - /fixtures/orchestration_1483aa_bu03610709_grid_fixture.json
+      - --buurt-pc6-crosswalk
+      - /crosswalk/alkmaar-buurt-pc6-2025.json
+      - --allow-fixture
+    environment:
+      GRID_API_DATA_DIR: /data
+      GRID_API_CONTAINER_DIGEST: sha256:7cab44fc8de4a764339490cb261af12dc2098c810dc6dc2a504786cc9dca98e0
+    volumes:
+      - orchestration-grid-model-data:/data
+      - grid-crosswalk-data:/crosswalk:ro
+      - ./tests/fixtures/grid/orchestration_1483aa_bu03610709_grid_fixture.json:/fixtures/orchestration_1483aa_bu03610709_grid_fixture.json:ro
+    depends_on:
+      grid-crosswalk-init:
+        condition: service_completed_successfully
+    restart: "no"
+
+  orchestration-grid-api:
+    image: ghcr.io/jortgroen/liander-grid-model-api@sha256:7cab44fc8de4a764339490cb261af12dc2098c810dc6dc2a504786cc9dca98e0
+    init: true
+    user: "10001:10001"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    environment:
+      GRID_API_DATA_DIR: /data
+      GRID_API_CONTAINER_DIGEST: sha256:7cab44fc8de4a764339490cb261af12dc2098c810dc6dc2a504786cc9dca98e0
+    volumes:
+      - orchestration-grid-model-data:/data
+    depends_on:
+      orchestration-grid-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; response = urlopen('http://127.0.0.1:8080/ready', timeout=3); assert response.status == 200"
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 20
+    restart: unless-stopped
+
+  congestion-backend:
+    environment:
+      GRID_API_BASE_URL: http://orchestration-grid-api:8080
+    depends_on:
+      orchestration-grid-api:
+        condition: service_healthy
+
+  policy-tool-backend:
+    environment:
+      GRID_API_URL: http://orchestration-grid-api:8080
+    depends_on:
+      orchestration-grid-api:
+        condition: service_healthy
+
+  transformer-profile-init:
+    command:
+      - python
+      - -m
+      - profile_cache_init
+      - --output
+      - /app/data/transformer-profiles/baseline-2023.json.gz
+      - --consumption-root
+      - /model-data/consumption
+      - --grid-url
+      - http://orchestration-grid-api:8080
+      - --pv-url
+      - http://pv-api:8000
+      - --reuse-ready-cache
+    depends_on:
+      orchestration-grid-api:
+        condition: service_healthy
+
+volumes:
+  orchestration-grid-model-data:

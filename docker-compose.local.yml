@@ -1,0 +1,127 @@
+services:
+  policy-tool-frontend:
+    labels:
+      traefik.http.routers.dashboard.rule: (Host(`localhost`) || Host(`127.0.0.1`) || Host(`illuminator.localhost`)) && PathPrefix(`/dashboard`)
+      traefik.http.routers.dashboard.entrypoints: web
+      traefik.http.routers.dashboard.tls: "false"
+      traefik.http.routers.dashboard-delft.rule: (Host(`localhost`) || Host(`127.0.0.1`) || Host(`illuminator.localhost`)) && PathRegexp(`(?i)^/delft(/|$$)`)
+      traefik.http.routers.dashboard-delft.entrypoints: web
+      traefik.http.routers.dashboard-delft.tls: "false"
+
+  policy-tool-backend:
+    labels:
+      traefik.http.routers.policy-router.rule: (Host(`localhost`) || Host(`127.0.0.1`) || Host(`illuminator.localhost`)) && PathPrefix(`/policy-api`)
+      traefik.http.routers.policy-router.entrypoints: web
+      traefik.http.routers.policy-router.tls: "false"
+
+  pv-api:
+    labels:
+      traefik.http.routers.pv-api.rule: (Host(`localhost`) || Host(`127.0.0.1`) || Host(`illuminator.localhost`)) && PathPrefix(`/models/pv`)
+      traefik.http.routers.pv-api.entrypoints: web
+      traefik.http.routers.pv-api.tls: "false"
+
+  grid-api:
+    labels:
+      traefik.http.routers.grid-api.rule: (Host(`localhost`) || Host(`127.0.0.1`) || Host(`illuminator.localhost`)) && PathPrefix(`/models/grid`)
+      traefik.http.routers.grid-api.entrypoints: web
+      traefik.http.routers.grid-api.tls: "false"
+
+  wind-init:
+    command:
+      - python
+      - -m
+      - wind_turbine_map.api.initialize
+      - --mode
+      - fixture
+      - --allow-fixture
+      - --fixture
+      - /fixtures/alkmaar_wind_turbines_fixture.json
+    environment:
+      WIND_API_ALLOW_FIXTURE: "true"
+    volumes:
+      - ./tests/fixtures/wind/alkmaar_wind_turbines_fixture.json:/fixtures/alkmaar_wind_turbines_fixture.json:ro
+
+  wind-api:
+    environment:
+      WIND_API_ALLOW_FIXTURE: "true"
+    labels:
+      traefik.http.routers.wind-api.rule: (Host(`localhost`) || Host(`127.0.0.1`) || Host(`illuminator.localhost`)) && PathPrefix(`/models/wind`)
+      traefik.http.routers.wind-api.entrypoints: web
+      traefik.http.routers.wind-api.tls: "false"
+
+  heat-api:
+    labels:
+      traefik.http.routers.heat-api.rule: (Host(`localhost`) || Host(`127.0.0.1`) || Host(`illuminator.localhost`)) && PathPrefix(`/models/heat`)
+      traefik.http.routers.heat-api.entrypoints: web
+      traefik.http.routers.heat-api.tls: "false"
+
+  ev-api:
+    labels:
+      traefik.http.routers.ev-api.rule: (Host(`localhost`) || Host(`127.0.0.1`) || Host(`illuminator.localhost`)) && PathPrefix(`/models/ev`)
+      traefik.http.routers.ev-api.entrypoints: web
+      traefik.http.routers.ev-api.tls: "false"
+
+  consumption-api:
+    labels:
+      traefik.http.routers.consumption-api.rule: (Host(`localhost`) || Host(`127.0.0.1`) || Host(`illuminator.localhost`)) && PathPrefix(`/models/consumption`)
+      traefik.http.routers.consumption-api.entrypoints: web
+      traefik.http.routers.consumption-api.tls: "false"
+
+  layer-publisher:
+    environment:
+      WIND_EXPECTED_DATA_MODE: fixture
+
+  congestion-backend:
+    labels:
+      traefik.http.routers.congestion-api.rule: (Host(`localhost`) || Host(`127.0.0.1`) || Host(`illuminator.localhost`)) && PathPrefix(`/models/congestion`)
+      traefik.http.routers.congestion-api.entrypoints: web
+      traefik.http.routers.congestion-api.tls: "false"
+
+  grafana:
+    environment:
+      GF_SERVER_ROOT_URL: http://illuminator.localhost/grafana
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.grafana.rule: (Host(`localhost`) || Host(`127.0.0.1`) || Host(`illuminator.localhost`)) && (Path(`/grafana`) || PathPrefix(`/grafana/`))
+      traefik.http.routers.grafana.entrypoints: web
+      traefik.http.routers.grafana.tls: "false"
+
+  geo:
+    environment:
+      RUN_AS_ROOT: "true"
+      STABLE_EXTENSIONS: ""
+    volumes:
+      - geoserver-local-data:/opt/geoserver/data_dir
+    labels:
+      traefik.http.routers.geoserver.rule: (Host(`localhost`) || Host(`127.0.0.1`) || Host(`illuminator.localhost`)) && PathPrefix(`/geoserver`)
+      traefik.http.routers.geoserver.entrypoints: web
+      traefik.http.routers.geoserver.tls: "false"
+      # Local requests reach Traefik from loopback or a Docker network, not from the TU Delft network.
+      traefik.http.middlewares.geoserver-admin-allowlist.ipallowlist.sourcerange: 127.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      traefik.http.routers.geoserver-ows.rule: (Host(`localhost`) || Host(`127.0.0.1`) || Host(`illuminator.localhost`)) && (Path(`/geoserver/ows`) || Path(`/geoserver/wfs`) || Path(`/geoserver/wms`) || Path(`/geoserver/rdp/ows`) || Path(`/geoserver/rdp/wfs`) || Path(`/geoserver/rdp/wms`))
+      traefik.http.routers.geoserver-ows.entrypoints: web
+      traefik.http.routers.geoserver-ows.tls: "false"
+
+  reverse-proxy:
+    ports:
+      - "127.0.0.1:8080:8080"  # Traefik dashboard, local development only
+    command:
+      - "--log.level=INFO"
+      - "--entryPoints.web.address=:80"
+      - "--entryPoints.websecure.address=:443"
+      - "--providers.docker.exposedByDefault=false"
+      - "--providers.docker.watch=true"
+      - "--providers.file.filename=/etc/traefik/dynamic_conf.yml"
+      - "--providers.docker=true"
+      - "--api.insecure=true"
+      - "--api.dashboard=true"
+
+  illuminator-service:
+    volumes:
+      - ./illuminator-service/config.yml:/app/config.yml:ro
+      - illuminator-local-output:/app/output
+      - ./illuminator-output/pv.yaml:/app/output/pv.yaml:ro
+
+volumes:
+  geoserver-local-data:
+  illuminator-local-output:
