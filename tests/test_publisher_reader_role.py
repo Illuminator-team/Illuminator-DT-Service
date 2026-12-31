@@ -128,7 +128,7 @@ class PublisherWiringTest(unittest.TestCase):
 
     def test_role_and_wfs_are_ensured_before_publishing(self):
         run = self.main.split("def run()", 1)[1]
-        order = [run.index(x) for x in ("ensure_geoserver_reader()", "grant_reader_tables()", "ensure_datastore()", "ensure_wfs_read_only()", "publish_pc6()")]
+        order = [run.index(x) for x in ("ensure_geoserver_reader()", "grant_reader_tables()", "ensure_datastore()", "ensure_wfs_settings()", "publish_pc6()")]
         self.assertEqual(order, sorted(order))
         loop = run.split("while True:", 1)[1]
         self.assertIn("grant_reader_tables()", loop)

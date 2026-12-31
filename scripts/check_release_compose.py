@@ -62,6 +62,7 @@ WRITE_ROUTES = {
 # Services whose every route must carry an IP allowlist.
 ALLOWLISTED_SERVICES = {"policy-tool-backend"}
 METHOD = re.compile(r"Method\(`([A-Z]+)`\)")
+GEOSERVER_SERVICE = "geo"
 FIXTURE_MARKERS = ("--fixture", "--allow-fixture", "tests/fixtures")
 
 
@@ -133,6 +134,31 @@ def _route_errors(services: dict[str, Any]) -> list[str]:
     return errors
 
 
+def _geoserver_route_errors(services: dict[str, Any]) -> list[str]:
+    """Public GeoServer routes need a request limit; public OGC API routes only read."""
+    labels = _labels(services.get(GEOSERVER_SERVICE, {}))
+    if labels.get("traefik.enable", "").lower() != "true":
+        return []
+    errors: list[str] = []
+    ratelimits = _middlewares_of_kind(labels, "ratelimit")
+    allowlists = _middlewares_of_kind(labels, "ipallowlist")
+    routers = sorted(
+        key.split(".")[3]
+        for key in labels
+        if key.startswith("traefik.http.routers.") and key.endswith(".rule")
+    )
+    for router in routers:
+        rule = labels[f"traefik.http.routers.{router}.rule"]
+        middlewares = set(labels.get(f"traefik.http.routers.{router}.middlewares", "").split(","))
+        if middlewares & allowlists:
+            continue  # open to the allowlisted networks only
+        if not middlewares & ratelimits:
+            errors.append(f"public GeoServer route {router} must use a request limit")
+        if "/ogc" in rule and set(METHOD.findall(rule)) != {"GET", "HEAD"}:
+            errors.append(f"public GeoServer route {router} to the OGC APIs must accept GET and HEAD only")
+    return errors
+
+
 def validate_release_compose(config: dict[str, Any]) -> list[str]:
     errors: list[str] = []
     services = config.get("services")
@@ -173,6 +199,7 @@ def validate_release_compose(config: dict[str, Any]) -> list[str]:
                 )
 
     errors.extend(_route_errors(services))
+    errors.extend(_geoserver_route_errors(services))
     return errors
 
 
@@ -191,8 +218,8 @@ def main() -> int:
 
     print(
         "Production Compose contract passed: real-source Grid, immutable model "
-        "images, no fixtures, loopback-only diagnostic ports, and read-only, "
-        "rate-limited model routes."
+        "images, no fixtures, loopback-only diagnostic ports, read-only rate-limited "
+        "model routes, and rate-limited public GeoServer routes."
     )
     return 0
 
