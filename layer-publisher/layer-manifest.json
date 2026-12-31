@@ -7,16 +7,16 @@
       "id": "https://reformers01.ewi.tudelft.nl/id/layer/policy-tool/pc6-energy",
       "local_id": "layer:policy-tool:pc6-energy",
       "title": "Policy Tool PC6 Energy",
-      "description": "Average annual gas use per gas connection, and average electricity use and feed-in per connection, by PC6 (2023). A gas value of 0 means no gas connection; empty values are not published.",
+      "description": "Average annual gas use per gas connection, and average electricity use and feed-in per connection, by PC6. Standard annual use on 1 January 2026; the field names end in 2023 because the layers share them. An average can cover a range of postcodes. A gas value of 0 means no gas connection; empty values are not published by the source.",
       "origin": {
-        "period": "2023",
-        "credit": "Energy data of the Common Data Factory of VNG, from the figures of the grid operators for small connections.",
+        "period": "1 January 2026",
+        "credit": "© Liander 2026 and Stedin (CC BY 4.0), open data on small connections, adapted. Addresses with gas: energy data of the Common Data Factory of VNG. Postcode areas: CBS 2021.",
         "licence": null
       },
       "model": "policy-tool",
       "group": "consumption",
       "model_id": "legacy-policy-tool",
-      "model_version": "legacy-pc6-1",
+      "model_version": "alkmaar-2026-1",
       "metadata_contract_version": "1.0",
       "table": "policy_tool_pc6_energy",
       "geoserver_layer": "policy_tool_pc6_energy",
@@ -25,7 +25,7 @@
         "path": "/data/alkmaar_energy_map.geojson",
         "crs": "EPSG:4326",
         "metadata_url": null,
-        "reference_year": 2023
+        "reference_year": 2026
       },
       "feature_id_property": "postcode6",
       "feature_uri_template": "https://reformers01.ewi.tudelft.nl/id/geo-object/pc6/{postcode6}",

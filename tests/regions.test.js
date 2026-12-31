@@ -73,6 +73,24 @@ test('every region names the source and the date of its energy figures', () => {
     }
 });
 
+test('the notes, the map marks and the scenario package of Alkmaar belong to the same data', () => {
+    const { energyPackage, energyRows, energyYear } = Regions.REGIONS.alkmaar;
+    const rows = read(energyRows);
+    const compose = fs.readFileSync(path.join(__dirname, '..', 'docker-compose.yml'), 'utf8');
+    assert.equal(rows.package_version, energyPackage);
+    assert.equal(compose.match(/SCENARIO_PACKAGE_DIR: \S+\/(\S+)/)[1], energyPackage);
+    assert.equal(rows.as_of, '2026-01-01');
+    assert.equal(energyYear, '1 January 2026');
+    const { layers } = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'layer-publisher', 'layer-manifest.json'), 'utf8'));
+    const layer = layers.find(({ local_id: id }) => id === 'layer:policy-tool:pc6-energy');
+    assert.equal(layer.model_version, energyPackage);
+    assert.equal(layer.origin.period, energyYear);
+    const gas = new Map(read('data/alkmaar_energy_map.geojson').features.map(({ properties: p }) => [p.postcode6, p.p6_gasm3_2023]));
+    for (const [pc, { gas: mark }] of Object.entries(rows.postcodes)) {
+        if (mark && gas.has(pc)) assert.ok(gas.get(pc) > 0, pc);
+    }
+});
+
 test('the CBS neighbourhoods hold each postcode once, with the names of the heating layer', () => {
     for (const region of Object.values(Regions.REGIONS)) {
         const { neighbourhoods } = read(region.neighbourhoods);

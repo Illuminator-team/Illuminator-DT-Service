@@ -1316,11 +1316,29 @@ function updateLegend() {
             div.innerHTML += `<i style="background:${NO_GAS_COLOR};outline:1px solid #9b9b9b;outline-offset:-1px"></i> No gas connection<br>`;
         }
         if (missing) div.innerHTML += '<i style="background:#c3c8d2"></i> Not available<br>';
+        if (!isPvCapacity) div.innerHTML += `<div class="legend-note">Standard yearly use, ${region.energyYear}</div>`;
         if (!isPvCapacity && region.pc6Coverage) div.innerHTML += `<div class="legend-note">${region.pc6Coverage}</div>`;
         return div;
     };
     legend.addTo(map);
     document.getElementById('legend-inline').innerHTML = legend.getContainer().innerHTML;
+}
+
+// Which postcodes share one average, and how few connections it can come from (data/<region>_energy_rows.json).
+let energyRows = null;
+if (region.energyRows) {
+    fetch(region.energyRows).then((response) => (response.ok ? response.json() : null)).then((rows) => { energyRows = rows; })
+        .catch((error) => console.warn('No information on shared averages:', error));
+}
+
+function energyRowNote(postcode6) {
+    const rows = Object.entries(energyRows?.postcodes[String(postcode6).replace(' ', '')] || {});
+    if (!rows.length) return '';
+    const parts = rows.map(([name, [from, to, count]]) => `${name === 'gas' ? 'Gas' : 'Electricity'}: ${from === to
+        ? `average of ${count} connections` : `one average for ${from} to ${to} together, ${count} connections`}.`);
+    const few = rows.some(([, [, , count]]) => count < 20);
+    return `<p class="electrification-note">${parts.map(escapeHtml).join('<br>')}${few
+        ? '<br>With so few connections, one large user can change the average strongly.' : ''}</p>`;
 }
 
 function updateSidePanel(prop) {
@@ -1342,10 +1360,11 @@ function updateSidePanel(prop) {
             <div class="data-value">${formatPublished(prop.p6_kwh_2023, 'kWh')}</div>
         </div>
         <div class="data-group">
-            <div class="data-label">Fed into the grid</div>
+            <div class="data-label">Fed into the grid, average of all connections</div>
             <div class="data-value">${formatPublished(prop.p6_kwh_productie_2023, 'kWh')}</div>
         </div>
 
+        ${energyRowNote(prop.postcode6)}
         ${qualityMarkup(prop, 2)}
 
         <div class="pv-provenance">
@@ -1360,7 +1379,7 @@ function updateSidePanel(prop) {
             therefore differ from the gas figure of CBS, which is for homes in one real year. The scenario uses the weather
             of one year: its gas use is about 10% lower than on this map in the mild year 2023, and about 4% higher in the cold
             year 2012.
-            ${region.gasNote || ''}<br>
+            ${region.gasNote || ''} ${region.gasCheck || ''}<br>
             ${region.feedInNote ? `${region.feedInNote}<br>` : ''}
             Source: ${sourceLabel}.
         </div>

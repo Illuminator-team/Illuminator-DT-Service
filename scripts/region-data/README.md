@@ -58,6 +58,45 @@ python make_heating_map.py cbs.xlsx GM0361 alkmaar_heating.geojson 4.65 52.50 4.
 counted addresses without gas as zero use. Now the gas value is the average per gas connection, equal to the value
 of the scenario for every postcode. 0 means no gas connection (181 postcodes); empty means not published.
 
+`update_alkmaar_energy.py` brings the address file and the map to 1 January 2026. It also writes
+`data/alkmaar_energy_rows.json`: the postcodes whose average comes from a range or from fewer than 20 connections.
+
+```sh
+python update_alkmaar_energy.py energy-2023.csv liander-use-2026.csv liander-feed-in-2026.csv stedin-2026.csv \
+  alkmaar_energy_map.geojson energy-2026.csv alkmaar_energy_rows.json alkmaar-2026-1
+```
+
+- Sources: Liander open data on small connections, use and feed-in, 1 January 2026 (credit: "Liander" and the year;
+  Liander keeps its database right), and Stedin, same date (CC BY 4.0).
+- The totals are 0.5% (connections) and 0.8% (gas) below the rows used; the script stops above 1% and 1.5%. Another 67
+  connections are in ranges that no postcode uses.
+- The name of the package is in `regions.js`, `docker-compose.yml`, the layer manifest and the rows file. A test keeps
+  them equal, because the notes on the page are only true for that package.
+
+### Check with CBS
+
+The operators publish the standard use: the use in a year with normal weather. CBS publishes the use of one real year, which it
+calculates back [with the same profile fractions](https://www.cbs.nl/nl-nl/longread/discussion-papers/2025/verbeterd-inzicht-in-energieverbruik-van-woningen-met-slimme-metergegevens/2-energieleveringen-vanuit-het-car-c-arm).
+So both must be in the weather of the same year:
+
+    ratio = gas of homes in our data x share of the year / (CBS average gas use x CBS number of homes)
+
+The share is the sum of the official gas profile G1A over the year, with the effective temperatures of KNMI
+(`heat_shape` in the `electrification` package):
+
+| Profile | Weather 2023 | Weather 2024 | Weather 2025 |
+|---|---|---|---|
+| 2023 | 0.901 | 0.868 | 0.887 |
+| 2024 | 0.889 | 0.852 | 0.868 |
+| 2025 | 0.888 | 0.849 | 0.866 |
+
+- Alkmaar, data of 2026: 1.02 (2023), 0.99 to 1.01 (2024) and 1.02 to 1.05 (2025), with the profile of the year itself
+  and with that of 2023, which the scenario uses.
+- Voorhof and Buitenhof, against CBS 2024 per neighbourhood (`compare_buurten.py`): 0.502 and 0.631 before the
+  weather, so 57% and 46% below CBS with the share 0.852.
+- The profiles of 2024 and 2025 use semicolons, and that of 2024 has ISO dates; `electrification` reads the
+  layout of 2023.
+
 ## Energy profiles per neighbourhood
 
 `make_profiles.py` makes `data/profiles/<region>/` from the open data product "Energiegebiedsprofielen" of the

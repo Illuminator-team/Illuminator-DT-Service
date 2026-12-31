@@ -12,12 +12,25 @@
     const REGIONS = Object.freeze({
         alkmaar: Object.freeze({
             id: 'alkmaar', title: 'Alkmaar',
-            feedInNote: 'The source calls the electricity fed into the grid "production" and does not explain the figure,'
-                + ' so it is less certain.',
-            energyYear: '1 January 2024',
-            energySource: 'standard annual use of Liander on 1 January 2024, from the energy data of VNG',
-            gasNote: 'For homes in Alkmaar the gas use in the weather of 2023 would be about 4% more than CBS reports'
+            feedInNote: 'The electricity fed into the grid is the standard yearly feed-in of the grid operator, averaged over'
+                + ' all small connections, also those without solar panels.',
+            energyYear: '1 January 2026',
+            // HTML, shown in the postcode details. Liander and Stedin ask for this credit.
+            energySource: 'open data on small connections, 1 January 2026, adapted. © Liander 2026;'
+                + ' <a href="https://www.stedin.net/zakelijk/open-data/verbruiksgegevens" target="_blank"'
+                + ' rel="noopener">Stedin</a>'
+                + ' (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)',
+            // The scenario package made from the same figures. With another package the notes on these figures are left out.
+            energyPackage: 'alkmaar-2026-1',
+            energyRows: 'data/alkmaar_energy_rows.json',
+            gasNote: 'For homes in Alkmaar the gas use in the weather of 2025 would be about 2 to 5% more than CBS reports'
                 + ' for that year.',
+            // How the percentages are calculated: scripts/region-data/README.md.
+            gasCheck: 'The same comparison gives about 2% more for 2023, and between 1% less and 1% more for 2024. The range comes'
+                + ' from the choice of the official gas profile. A cold winter cannot be checked with CBS.',
+            note: 'Gas use: open data of Liander (© Liander 2026) and Stedin (CC BY 4.0) on small connections, 1 January 2026, adapted.'
+                + ' The hours follow the official gas profile of 2023. With the profile of 2025 the peak of the added electricity'
+                + ' is about 3% higher in the mild winter and about 4% higher in the cold winter.',
             path: '/dashboard/', center: [52.632, 4.753], example: '1811BB, 1822CC',
             // All postcodes of a supply area, also outside Alkmaar (capaciteitskaart, edition of 20 September 2026).
             areaPostcodes: Object.freeze({
@@ -86,7 +99,7 @@
                 'Voorhof: gas of homes is about 57% below CBS, both in the weather of 2024. According to CBS, 38% of'
                     + ' the homes have a shared gas boiler (2025), which is missing here. Largest gaps: Roland'
                     + ' Holstbuurt, Aart van der Leeuwbuurt and Mythologiebuurt.',
-                'Buitenhof: gas of homes is about 45% below CBS, both in the weather of 2024. According to CBS, 48% of'
+                'Buitenhof: gas of homes is about 46% below CBS, both in the weather of 2024. According to CBS, 48% of'
                     + ' the homes have a shared gas boiler (2025), which is missing here. Largest gaps:'
                     + ' Buitenhof-Noord, Gillisbuurt, Vrijheidsbuurt and Het Rode Dorp.',
                 'Until this is solved, the added load is too low there. The source only has small connections; a'
