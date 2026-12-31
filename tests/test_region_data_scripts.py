@@ -12,7 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "region
 from make_energy_file import Row, number, row_of  # noqa: E402
 from set_alkmaar_values import values  # noqa: E402
 
-DATA = Path(__file__).resolve().parents[1] / "policy-tool-frontend" / "data"
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "policy-tool-frontend" / "data"
+SOURCE = ROOT / "source-data" / "alkmaar-vng" / "data"
 
 
 class RowOfTest(unittest.TestCase):  # noqa: D101
@@ -53,7 +55,7 @@ class AlkmaarValuesTest(unittest.TestCase):
 
     def test_the_map_has_the_values_of_the_source(self):
         rows = collections.defaultdict(list)
-        with open(DATA / "energiedata-match-gemeentecode=[GM0361].csv", encoding="utf-8-sig", newline="") as f:
+        with open(SOURCE / "energiedata-match-gemeentecode=[GM0361].csv", encoding="utf-8-sig", newline="") as f:
             for row in csv.DictReader(f, delimiter=";"):
                 rows[row["postcode"].replace(" ", "")].append(row)
         features = json.loads((DATA / "alkmaar_energy_map.geojson").read_text())["features"]
