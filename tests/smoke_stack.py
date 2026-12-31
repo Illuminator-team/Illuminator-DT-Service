@@ -1707,10 +1707,12 @@ def check_consumption_layer(client: SmokeClient) -> None:
     )
 
 
-def check_ogc_features(client: SmokeClient) -> None:
+def check_ogc_features(client: SmokeClient, grid_data_mode: str) -> None:
     """Exactly the layers of the manifest, each with its text, and the same features as through WFS."""
     manifest = json.loads((Path(__file__).resolve().parents[1] / "layer-publisher/layer-manifest.json").read_text())
     expected = {layer["geoserver_layer"]: layer for layer in manifest["layers"]}
+    if grid_data_mode == "fixture":
+        del expected["grid_capacity_limits"]  # the test data of the grid model has no capacity map
     service = "/geoserver/rdp/ogc/features/v1"
     collections = {item["id"]: item for item in client.get_json(f"{service}/collections?f=application/json")["collections"]}
     require(collections.keys() == expected.keys(), f"OGC Features layers drift: {collections.keys() ^ expected.keys()}")
@@ -1961,7 +1963,7 @@ def main() -> int:
     check_heat_layers(client, args.expected_heat_data_mode)
     check_ev_layer(client)
     check_consumption_layer(client)
-    check_ogc_features(client)
+    check_ogc_features(client, args.expected_grid_data_mode)
     check_transformer_profile_orchestration(client, args.expected_grid_data_mode)
     check_pv_transformer_profile_orchestration(client, args.expected_grid_data_mode)
     check_dashboard(client)
