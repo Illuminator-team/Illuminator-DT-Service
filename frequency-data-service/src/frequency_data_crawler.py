@@ -15,6 +15,9 @@ class FrequencyDataCrawler(http_cache.GenericHTTPSourceAPI):
     DEFAULT_SERVICE_ENDPOINT : str = 'frequency'
     DEFAULT_REGION : str = 'UCTE'
     DEFAULT_TIME_LAG_S : int = 300
+    # Seconds to connect and to wait for data. Without a limit, one lost answer blocks this source
+    # for good: the supervisor waits for the running request before it restarts the source.
+    REQUEST_TIMEOUT_S = (10, 40)
 
     def __init__(self, source_parameters, **kwargs):
         """
@@ -61,7 +64,8 @@ class FrequencyDataCrawler(http_cache.GenericHTTPSourceAPI):
         if raw_forecast is None:
             response: requests.Response = self.session.get(
                 self.request_url,
-                params = self.request_parameters
+                params = self.request_parameters,
+                timeout = self.REQUEST_TIMEOUT_S,
             )
             response.raise_for_status()
             raw_forecast = response.json()
